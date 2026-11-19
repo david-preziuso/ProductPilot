@@ -1,0 +1,10 @@
+{
+  "/api": {
+    "target": "http://localhost:8088",
+    "secure": false
+  },
+  "/widget.js": {
+    "target": "http://localhost:8088",
+    "secure": false
+  }
+}

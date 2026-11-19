@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>ProductPilot — Turn customer feedback into product decisions and engineering work</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.5in 0.58in 0.52in;
+      @bottom-left {
+        content: "ProductPilot  ·  portfolio case study";
+        font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+        font-size: 8.5px;
+        color: #6f6962;
+      }
+      @bottom-right {
+        content: counter(page);
+        font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+        font-size: 8.5px;
+        color: #6f6962;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+      color: #1c1915;
+      font-size: 10.5pt;
+      line-height: 1.38;
+      background: white;
+    }
+    h1, h2, h3 {
+      font-family: Palatino, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      font-weight: 600;
+      color: #14241f;
+      line-height: 1.12;
+      page-break-after: avoid;
+    }
+    h1 { font-size: 28pt; margin: 0 0 6px; letter-spacing: -0.03em; }
+    h2 { font-size: 16.5pt; margin: 0 0 6px; }
+    h3 { font-size: 12.5pt; margin: 8px 0 3px; }
+    p { margin: 0 0 6px; }
+    .kicker { font-size: 9.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #0e6b52; font-weight: 650; margin: 0 0 6px; }
+    .lede { font-size: 12.5pt; line-height: 1.32; color: #14241f; }
+    .rule { height: 3px; width: 64px; background: #0e6b52; margin: 8px 0 10px; }
+    .path { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+    .path article, .decisions article { background: #f6f3ee; border-radius: 8px; padding: 8px 10px; page-break-inside: avoid; }
+    .path strong, .decisions strong { display: block; color: #0e6b52; font-size: 9.5pt; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2px; }
+    .path p, .decisions p { margin: 0; font-size: 10pt; }
+    .decisions strong { text-transform: none; letter-spacing: 0; font-size: 10.5pt; }
+    .break { page-break-before: always; }
+    figure { margin: 2px 0 8px; page-break-inside: avoid; }
+    figure img { width: 100%; height: auto; display: block; border: 1px solid #e4dfd6; border-radius: 6px; }
+    figure.panel img { width: 3.45in; }
+    figure.evidence img { width: auto; max-width: 100%; max-height: 4.45in; object-fit: contain; }
+    figure.insights img { width: 6.45in; height: auto; }
+    figure.ticket img { width: 2.62in; border-radius: 8px; }
+    .split { display: grid; grid-template-columns: 2.75in 1fr; gap: 14px; align-items: start; }
+    .split.wide { grid-template-columns: 3.6in 1fr; }
+    figcaption { font-size: 9pt; color: #3f3a34; margin-top: 3px; line-height: 1.35; }
+    figcaption strong { color: #14241f; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 8px; page-break-inside: avoid; }
+    .stats div { background: #14342c; color: #f7f4ef; border-radius: 8px; padding: 8px 10px; }
+    .stats b { display: block; font-family: Palatino, Georgia, serif; font-size: 20pt; font-weight: 600; line-height: 1; }
+    .stats span { display: block; margin-top: 3px; font-size: 9.5pt; color: #d7e6df; }
+    .stats-line { display: none; }
+    table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; page-break-inside: avoid; font-size: 9.5pt; }
+    th, td { text-align: left; padding: 4px 7px; border-bottom: 1px solid #e6e1d8; vertical-align: top; }
+    th { color: #0e6b52; font-weight: 650; font-size: 8.5pt; letter-spacing: 0.04em; text-transform: uppercase; }
+    th:first-child, td:first-child { width: 1.45in; }
+    .formula { font-family: Palatino, Georgia, serif; background: #f7f5f1; padding: 8px 10px; border-radius: 8px; page-break-inside: avoid; margin: 6px 0 8px; font-size: 11pt; }
+    ul { margin: 2px 0 8px; padding-left: 1.1em; }
+    li { margin: 0 0 3px; }
+    .decisions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; margin: 6px 0 8px; }
+    .arch { page-break-inside: avoid; margin: 4px 0 6px; }
+    .arch img { width: auto; max-width: 100%; max-height: 4.95in; height: auto; border: 0; }
+    .close { margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<section>
+  <p class="kicker">Portfolio case study</p>
+  <h1>ProductPilot</h1>
+  <p class="lede">Turn customer feedback into product decisions and engineering work.</p>
+  <div class="rule"></div>
+  <p>ProductPilot is an AI-assisted product management platform for early-stage startups. One workspace holds a company’s feedback, the decision about what to build, and the engineering ticket.</p>
+  <p><strong>The problem.</strong> Startups collect feedback on the website, in support, and in email. The hard part is organizing those requests, noticing that different wordings are one problem, and turning that into something engineering can build. The customer’s sentence is usually shortened at each handoff.</p>
+  <p><strong>The solution.</strong> ProductPilot centralizes the notes, suggests a category, lets a person confirm a recurring problem, and calculates a priority score the team can inspect. From that opportunity it drafts an editable requirements document and an engineering ticket. The original quotes stay attached. A person approves the ticket. The software does not make the product decision.</p>
+  <p>This walkthrough uses Northstar Analytics, a fictional company, and one problem: customers want to export several reports at once. Screenshots are from the running demo at 1440×900, at twice the device resolution. Counts are synthetic workspace data, not customers of ProductPilot.</p>
+  <div class="path">
+    <article><p><strong>1. Collect</strong> Dashboard, website widget, and one inbox.</p></article>
+    <article><p><strong>2. Analyze</strong> Keep the customer’s words, classify the note, and look across the workspace.</p></article>
+    <article><p><strong>3. Decide</strong> Score Bulk report export and keep the quotes in an editable requirements document.</p></article>
+    <article><p><strong>4. Hand off</strong> Draft a ticket for a person to approve, then place the work on the roadmap.</p></article>
+  </div>
+  <p class="kicker" style="margin-top:14px">Nine steps in the Northstar demo</p>
+  <div class="path">
+    <article><p><strong>Collect</strong> 1. Dashboard. 2. Widget submission. 3. Unified inbox.</p></article>
+    <article><p><strong>Analyze</strong> 4. Classify one note. 5. Find the recurring problem.</p></article>
+    <article><p><strong>Decide</strong> 6. Score the opportunity. 7. Draft the requirements.</p></article>
+    <article><p><strong>Hand off</strong> 8. Draft the ticket. 9. Place it on the roadmap.</p></article>
+  </div>
+</section>
+
+<section class="break">
+  <p class="kicker">Stage 1 — Collect</p>
+  <h2>Centralized customer feedback</h2>
+  <p>Each company gets its own workspace. A person who is not a member receives “Workspace not found.” Northstar never sees another company’s notes.</p>
+  <h3>1. Product dashboard</h3>
+  <figure>
+    <img src="../screenshots/portfolio/01-dashboard.png" alt="Northstar dashboard with 54 feedback items, 10 open tickets, and recurring problems."/>
+    <figcaption><strong>Northstar after sign-in.</strong> Counts come from feedback stored for this workspace. Recurring problems here rank complaints, so Bulk report export appears as a small complaint group: 2 customers and 2 submissions. The scored opportunity later is a separate record, with 7 customers and 8 submissions. This figure was taken before the extra widget note on the next page.</figcaption>
+  </figure>
+  <p>Widget notes, notes a teammate adds, and inbound email share one inbox. In this demo, inbound email is a signed-webhook simulator. A reply saved on a ticket is stored, and the status can become Waiting on Customer. Outbound email is not sent.</p>
+</section>
+
+<section class="break">
+  <h3>2. Customer feedback submission</h3>
+  <div class="split wide">
+    <figure class="panel">
+      <img src="../screenshots/portfolio/02b-widget-success.png" alt="Widget panel after Nora Pell sent a feature request, with the confirmation under the form."/>
+    </figure>
+    <div>
+      <p>The widget is a script on the company’s site. The customer does not need a ProductPilot account. A feature request is stored as feedback. A support question also opens a ticket.</p>
+      <p>This figure is a separate example, not one of the eight Bulk report export submissions. Nora Pell sent a request for a keyboard shortcut. The panel then showed “Thanks. Your note is in the team's inbox.” The fields stay on the panel in this build, so the submitted text and the confirmation are both visible. Sending it did not change the export opportunity: that score was still 83.19, from 7 customers and 8 submissions.</p>
+    </div>
+  </div>
+  <figure>
+    <img src="../screenshots/portfolio/03b-submitted-inbox.png" alt="Inbox rows for Nora Pell’s new feature request and an older search-shortcut note."/>
+    <figcaption><strong>The same note, in the inbox.</strong> Nora Pell, Feature request, New, received the day of this capture, source Widget. The filter also lists an older note, Search shortcut. Neither row is linked to Bulk report export.</figcaption>
+  </figure>
+</section>
+
+<section class="break">
+  <h3>3. Unified feedback inbox</h3>
+  <figure>
+    <img src="../screenshots/portfolio/03-inbox.png" alt="Inbox filtered to export, including Maya Chen’s note from the widget."/>
+    <figcaption><strong>One list, filtered to “export.”</strong> Maya Chen’s “Export several reports at once” is the note opened next. Other rows use different wording for the same job.</figcaption>
+  </figure>
+  <h3>4. Analyze and categorize feedback</h3>
+  <figure>
+    <img src="../screenshots/portfolio/04a-customer-words.png" alt="Maya Chen’s stored request to export multiple reports at once."/>
+    <figcaption><strong>The stored note.</strong> Widget, Reports, November 6. This is the record already in the inbox.</figcaption>
+  </figure>
+</section>
+
+<section class="break">
+  <p class="kicker">Stage 2 — Analyze</p>
+  <h2>Feedback analysis</h2>
+  <p>Opening a note keeps the customer’s words next to a classification. The classification can suggest a category. It does not rewrite the note, and it does not merge similar notes.</p>
+  <figure>
+    <img src="../screenshots/portfolio/04b-analysis.png" alt="Simulated analysis of Maya Chen’s note, with the supporting quote taken from her text."/>
+    <figcaption><strong>Labeled Simulated.</strong> This demo has no OpenAI key, so a local classifier produced the summary, urgency, and sentiment. The supporting quote is a substring of the note. If a key is set, the same step calls OpenAI and falls back to the local classifier when that call fails.</figcaption>
+  </figure>
+  <h3>5. Identify recurring customer problems</h3>
+  <figure class="insights">
+    <img src="../screenshots/portfolio/05-insights-clean.png" alt="Insights page with Bulk report export as the longest bar under most requested features."/>
+    <figcaption><strong>Across the workspace.</strong> Most requested features ranks feature requests. The Bulk report export bar is 9. That is not the opportunity’s 8 linked submissions. Themes stay Suggested until a person presses Confirm group. This figure was captured before Nora Pell’s note, and it ends on a complete theme row. More themes sit further down the page.</figcaption>
+  </figure>
+</section>
+
+<section class="break">
+  <p class="kicker">Stage 3 — Decide</p>
+  <h2>Prioritization and requirements</h2>
+  <h3>6. Create and prioritize a product opportunity</h3>
+  <figure>
+    <img src="../screenshots/portfolio/06-opportunities.png" alt="Opportunities table with Bulk report export scored 83.19, 7 customers, 8 feedback, status Planned."/>
+    <figcaption><strong>Bulk report export leads the list.</strong> Score 83.19, 7 customers, 8 submissions, status Planned. The score is calculated in the API from Settings weights. It is not a model estimate.</figcaption>
+  </figure>
+  <div class="stats">
+    <div><b>7</b><span>Distinct customers</span></div>
+    <div><b>8</b><span>Feedback submissions</span></div>
+    <div><b>83.19</b><span>Priority score</span></div>
+  </div>
+  <p class="stats-line">Seven distinct customers. Eight feedback submissions. Priority score 83.19.</p>
+  <p>Customer count and frequency come from the linked records. Urgency, alignment, impact, and effort are judgments a person enters. Weights are editable in Settings. A missing input is left out and the remaining weights are renormalized. It is never treated as zero.</p>
+  <table>
+    <thead><tr><th>Input</th><th>Bulk report export</th></tr></thead>
+    <tbody>
+      <tr><td>From the records</td><td>7 distinct customers and 8 linked submissions.</td></tr>
+      <tr><td>Entered by a person</td><td>Urgency 4, alignment 5, effort 3. Business impact left blank.</td></tr>
+      <tr><td>What blank means</td><td>That factor is excluded. The other weights are renormalized. It is not scored as zero.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="break">
+  <figure>
+    <img src="../screenshots/portfolio/07-opportunity.png" alt="Bulk report export detail with urgency 4, alignment 5, a blank business impact, and effort 3."/>
+    <figcaption><strong>The same opportunity, opened.</strong> Urgency is 4, alignment is 5, effort is 3, and business impact is blank, so that factor is excluded. The merge form is a general control. This opportunity’s status is Planned, not Declined. Saving recalculates the score. The application does not move the roadmap card.</figcaption>
+  </figure>
+  <h3>How 83.19 is calculated</h3>
+  <p>Default weights sum to 100: distinct customers 25, frequency 20, urgency 20, strategic alignment 15, business impact 10, effort 10. Customers reach 100 at 8 people. Frequency reaches 100 at 10 submissions. A 1–5 judgment is divided by 5. Effort is reversed, so effort 1 scores 100 and effort 5 scores 20.</p>
+  <p>Here the normalized values are 87.5, 80, 80, 100, and 60. Business impact is omitted, so the available weight is 90. The stored score is that sum, rounded once. The on-screen contributions are rounded individually, so they do not add back to 83.19.</p>
+  <div class="formula">(87.5 × 25 + 80 × 20 + 80 × 20 + 100 × 15 + 60 × 10) / 90 = 83.19</div>
+</section>
+
+<section class="break">
+  <h3>7. Generate product requirements</h3>
+  <p>The proposed solution is labeled a suggestion. The product manager can rewrite the story, the criteria, and the requirements before approving the document. The API drafts tickets only from an approved document.</p>
+  <figure class="evidence">
+    <img src="../screenshots/portfolio/08a-prd-evidence.png" alt="Verified quotes from Maya Chen, Owen Brooks, Priya Shah, Luis Ortega, Hannah Kim, Jonah Adler, and Amira Hassan."/>
+    <figcaption><strong>Verified customer evidence.</strong> Eight quotes from the seven customers, including Maya Chen’s request and her follow-up. Saving an edit keeps these quotes.</figcaption>
+  </figure>
+  <figure>
+    <img src="../screenshots/portfolio/08b-prd-story.png" alt="Editable user story generated for Bulk report export."/>
+    <figcaption><strong>User story.</strong> An editable suggestion, not a customer quote.</figcaption>
+  </figure>
+  <figure>
+    <img src="../screenshots/portfolio/08c-prd-acceptance.png" alt="Editable acceptance criteria that point back to the verified quotes."/>
+    <figcaption><strong>Acceptance criteria.</strong> Also editable, and they point back at the quotes.</figcaption>
+  </figure>
+</section>
+
+<section class="break">
+  <p class="kicker">Stage 4 — Hand off</p>
+  <h2>Engineering execution</h2>
+  <h3>8. Generate engineering tickets</h3>
+  <div class="split">
+    <figure class="ticket">
+      <img src="../screenshots/portfolio/09-tickets.png" alt="A draft engineering ticket with the approval checkbox unchecked and no issue URL."/>
+    </figure>
+    <div>
+      <p><strong>A draft, not an issue.</strong> The status is DRAFT. “I approve creating this issue” is unchecked, and no issue URL is shown. This capture did not press Create issue.</p>
+      <p>Publishing requires that checkbox. A second publish is rejected. With GitHub credentials, approval creates a real issue. Without them, the app stores a simulated URL such as a demo GitHub link, and marks it as a demo. Neither happened for Bulk report export.</p>
+      <p>The seeder publishes a different opportunity, dashboard load time. That is not the ticket in this figure.</p>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>State</th><th>What has to happen</th></tr></thead>
+    <tbody>
+      <tr><td>Draft ticket</td><td>The requirements document is approved, then someone drafts a ticket. The figure is in this state.</td></tr>
+      <tr><td>Approved issue</td><td>A person checks “I approve creating this issue” and presses Create issue. A second publish is rejected.</td></tr>
+      <tr><td>Simulated URL</td><td>No GitHub credentials. The app stores a demo issue URL and marks it as a demo.</td></tr>
+      <tr><td>Real GitHub issue</td><td>A token or OAuth connection is configured, and a person approves. Only then does the app create an issue.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="break">
+  <h3>9. Manage the product roadmap</h3>
+  <figure>
+    <img src="../screenshots/portfolio/10-roadmap.png" alt="Roadmap with six columns and Bulk report export in Planned, score 83.19."/>
+    <figcaption><strong>Bulk report export is in Planned.</strong> The card still shows 7 customers, 8 notes, and 83.19. Columns are Backlog, Investigation Pending, Planned, In Development, Shipped, and Declined. A person drags a card. The move is saved. Analysis does not move cards.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Step</th><th>What this capture shows</th></tr></thead>
+    <tbody>
+      <tr><td>Evidence</td><td>Eight submissions from seven customers. Maya Chen’s sentence is still in the requirements.</td></tr>
+      <tr><td>Score</td><td>83.19. Business impact was blank and excluded. The other weights were renormalized.</td></tr>
+      <tr><td>Requirements</td><td>Approved far enough to draft a ticket. The quotes were not replaced by the suggestion.</td></tr>
+      <tr><td>Engineering</td><td>The ticket is a draft. The approval box is unchecked. No GitHub issue was created.</td></tr>
+      <tr><td>Roadmap</td><td>The card is in Planned. A person would move it. The score does not.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="break">
+  <p class="kicker">Architecture</p>
+  <h2>What is actually running</h2>
+  <p>ProductPilot is a modular monolith. One Spring Boot process owns authentication, workspace access, feedback, support, analysis, clustering, scoring, requirements, tickets, and the provider adapters. Angular is the signed-in product. A separate script is the public widget. Every intake path enters the API. GitHub runs only after a person approves a ticket.</p>
+  <div class="arch">
+    <img src="architecture-v2.png" alt="Diagram showing the widget, inbound email, and Angular workspace entering the API, then classification, grouping, scoring, requirements, a draft ticket, and GitHub only after approval."/>
+  </div>
+  <table>
+    <thead><tr><th>Piece</th><th>In this repository</th></tr></thead>
+    <tbody>
+      <tr><td>Product UI</td><td>Angular 19. The signed-in workspace.</td></tr>
+      <tr><td>Widget</td><td>Vanilla JavaScript. Posts to a public feedback endpoint. No customer credential in the script.</td></tr>
+      <tr><td>API</td><td>Java 21 and Spring Boot 3.4. Stateless JWT. Passwords stored as BCrypt hashes.</td></tr>
+      <tr><td>Database</td><td>PostgreSQL 16 with pgvector. Schema created by Flyway. Embeddings are 128-dimensional.</td></tr>
+      <tr><td>Tenancy</td><td>Notes, tickets, themes, opportunities, roadmap cards, and requirements belong to one workspace.</td></tr>
+      <tr><td>Delivery</td><td>Docker Compose can run Postgres, the API, and the built Angular app. Locally, Postgres runs in Docker and the API and Angular run on the host.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="break">
+  <h2>Key engineering decisions</h2>
+  <div class="decisions">
+    <article><p><strong>Modular monolith.</strong> One deployable API, with domain packages for feedback, support, clustering, scoring, requirements, and roadmap.</p></article>
+    <article><p><strong>Workspace isolation.</strong> Membership is checked on each request. A non-member gets “Workspace not found.”</p></article>
+    <article><p><strong>Deterministic scoring.</strong> PriorityScorer is ordinary Java. The same inputs and weights produce the same score. Missing factors are excluded, not filled in.</p></article>
+    <article><p><strong>Evidence-preserving requirements.</strong> A supporting quote is kept only when it appears in the stored note. Saving an edit does not replace the verified quotes.</p></article>
+    <article><p><strong>Human approval.</strong> Themes are confirmed by a person. Tickets are drafted only from an approved document, and an issue is created only after a checkbox. Roadmap cards move only when someone drags them.</p></article>
+    <article><p><strong>Provider adapters.</strong> Classification, GitHub, and inbound email each have a live path and a local path. The Northstar banner states which path this demo is on.</p></article>
+  </div>
+  <h3>What this demo does not claim</h3>
+  <ul>
+    <li><strong>Classification and similarity</strong> use the local classifier and a local 128-dimension feature hasher when no OpenAI key is set. That is this walkthrough.</li>
+    <li><strong>The conversational workspace</strong> answers from stored rows. It is labeled as not a live model call even when a key exists, and it cannot move roadmap cards.</li>
+    <li><strong>GitHub</strong> creates a real issue only with a token or OAuth connection, and only after approval. Otherwise it stores a simulated URL. Bulk report export was not published.</li>
+    <li><strong>Email</strong> inbound is a simulator here. Replies are stored. Outbound email is not connected.</li>
+  </ul>
+  <div class="close">
+    <h2>What ProductPilot demonstrates</h2>
+    <p>ProductPilot shows how a full-stack application, an AI-assisted reading of a note, and a short approval workflow can take a startup from scattered feedback to a piece of engineering work: one inbox, recurring problems that a person confirms, a score the team can recompute, editable requirements that keep the quotes, a draft ticket until someone approves it, and a roadmap card on the same thread.</p>
+    <p class="lede">ProductPilot helps startups spend less time organizing customer feedback and more time building the features their customers actually need.</p>
+  </div>
+</section>
+
+</body>
+</html>

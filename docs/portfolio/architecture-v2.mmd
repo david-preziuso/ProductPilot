@@ -1,0 +1,22 @@
+%% ProductPilot architecture. Amber steps are simulated in the Northstar demo unless credentials are set.
+%% Inbound email enters the API and the inbox. It is not downstream of ticket creation.
+
+flowchart LR
+  widget["Company website<br/>embeddable widget"]
+  email["Inbound email<br/>signed webhook<br/>simulator in this demo"]
+  angular["Product workspace<br/>Angular 19"]
+  api["Spring Boot 3 API<br/>Java 21 modular monolith<br/>one workspace per company"]
+  db[("PostgreSQL 16<br/>pgvector, Flyway")]
+
+  widget --> api
+  email --> api
+  angular --> api
+  api --> db
+
+  api --> classify["1 Classify<br/>OpenAI if a key is set<br/>local classifier in this demo"]
+  classify --> groups["2 Suggest groups<br/>a person confirms"]
+  groups --> score["3 Deterministic score<br/>blank factors excluded"]
+  score --> prd["4 Editable requirements<br/>quotes kept on edit"]
+  prd --> draft["5 Draft ticket"]
+  draft --> github["6 GitHub after approval<br/>real issue or simulated URL"]
+  draft --> reply["Saved reply stays on the ticket<br/>outbound email is not sent"]

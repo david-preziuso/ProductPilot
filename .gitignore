@@ -1,0 +1,14 @@
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.env
+target/
+node_modules/
+dist/
+.angular/
+coverage/
+*.log
+frontend/.angular/
+backend/target/
+agent-transcripts/

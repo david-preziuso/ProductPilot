@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/productpilot_test
+    username: productpilot
+    password: productpilot
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+app:
+  demo-seed: false
+  jwt:
+    secret: test-jwt-secret-must-be-at-least-32-chars
+  email:
+    webhook-secret: test-email-webhook-secret
+  openai:
+    api-key: ""
+  github:
+    token: ""
+    repo: ""
+    client-id: ""
+    client-secret: ""

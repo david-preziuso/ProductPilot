@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 790" role="img" aria-labelledby="title desc">
+  <title id="title">ProductPilot architecture</title>
+  <desc id="desc">The widget, inbound email, and Angular workspace all enter the Spring Boot API. Stored feedback is classified, grouped by a person, scored, turned into requirements, and only then drafted as a ticket. GitHub runs after approval. Email does not.</desc>
+  <style>
+    text { font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif; }
+    .h { font-size: 22px; font-weight: 650; fill: #14241f; }
+    .note { font-size: 14px; fill: #5e564e; }
+    .t { font-size: 16px; font-weight: 650; fill: #1c1915; }
+    .s { font-size: 13px; fill: #5c564e; }
+    .light { font-size: 18px; font-weight: 650; fill: #f6f3ee; }
+    .light-s { font-size: 13px; fill: #d7e6df; }
+    .card { fill: #fffcf8; stroke: #d9d3c8; stroke-width: 1.5; }
+    .amber { fill: #f8f1e4; stroke: #c4a574; stroke-width: 1.6; }
+    .mint { fill: #e7f2ee; stroke: #0e6b52; stroke-width: 1.6; }
+    .line { stroke: #0e6b52; stroke-width: 1.8; fill: none; }
+  </style>
+  <rect width="1080" height="790" fill="#f7f4ef"/>
+  <text x="36" y="42" class="h">From a customer note to a ticket a person approves</text>
+  <text x="36" y="68" class="note">Amber is simulated in the Northstar demo unless credentials are configured. Every intake path enters the API.</text>
+
+  <rect class="card" x="36" y="96" width="300" height="88" rx="12"/>
+  <text x="54" y="130" class="t">Company website</text>
+  <text x="54" y="154" class="s">Embeddable widget. No customer login.</text>
+
+  <rect class="amber" x="360" y="96" width="330" height="88" rx="12"/>
+  <text x="378" y="128" class="t">Inbound email</text>
+  <text x="378" y="150" class="s">Signed webhook into the inbox.</text>
+  <text x="378" y="168" class="s">This demo uses a local simulator.</text>
+
+  <rect class="card" x="714" y="96" width="330" height="88" rx="12"/>
+  <text x="732" y="130" class="t">Product workspace</text>
+  <text x="732" y="154" class="s">Angular 19. Signed-in product team.</text>
+
+  <rect x="250" y="230" width="360" height="108" rx="14" fill="#14342c"/>
+  <text x="272" y="270" class="light">Spring Boot 3 API</text>
+  <text x="272" y="294" class="light-s">Java 21. One modular monolith.</text>
+  <text x="272" y="314" class="light-s">Requests are scoped to one workspace.</text>
+
+  <rect class="mint" x="680" y="238" width="364" height="92" rx="12"/>
+  <text x="700" y="274" class="t">PostgreSQL 16</text>
+  <text x="700" y="298" class="s">pgvector embeddings. Flyway schema.</text>
+
+  <line class="line" x1="186" y1="184" x2="360" y2="230"/>
+  <polygon points="360,230 346,222 352,238" fill="#0e6b52"/>
+  <line class="line" x1="525" y1="184" x2="470" y2="230"/>
+  <polygon points="470,230 458,218 478,222" fill="#0e6b52"/>
+  <line class="line" x1="850" y1="184" x2="560" y2="230"/>
+  <polygon points="560,230 572,218 574,236" fill="#0e6b52"/>
+  <line class="line" x1="610" y1="284" x2="680" y2="284"/>
+  <polygon points="680,284 668,278 668,290" fill="#0e6b52"/>
+
+  <text x="36" y="378" class="t">After the note is stored</text>
+  <text x="250" y="378" class="note">Inbox first. Scoring and tickets come later. Email does not wait for a ticket.</text>
+
+  <rect class="amber" x="36" y="398" width="230" height="118" rx="12"/>
+  <text x="52" y="428" class="t">1  Classify</text>
+  <text x="52" y="452" class="s">OpenAI if a key is set.</text>
+  <text x="52" y="472" class="s">This demo uses the local</text>
+  <text x="52" y="492" class="s">classifier. Quotes must</text>
+  <text x="52" y="512" class="s">appear in the note.</text>
+
+  <rect class="card" x="286" y="398" width="240" height="118" rx="12"/>
+  <text x="302" y="428" class="t">2  Suggest groups</text>
+  <text x="302" y="452" class="s">Similar notes are suggested.</text>
+  <text x="302" y="472" class="s">A person confirms a theme.</text>
+  <text x="302" y="492" class="s">Similarity never merges</text>
+  <text x="302" y="512" class="s">records by itself.</text>
+
+  <rect class="card" x="546" y="398" width="240" height="118" rx="12"/>
+  <text x="562" y="428" class="t">3  Score</text>
+  <text x="562" y="452" class="s">Deterministic Java scorer.</text>
+  <text x="562" y="472" class="s">Blank factors are excluded</text>
+  <text x="562" y="492" class="s">and the rest renormalized.</text>
+  <text x="562" y="512" class="s">Weights live in Settings.</text>
+
+  <rect class="card" x="806" y="398" width="238" height="118" rx="12"/>
+  <text x="822" y="428" class="t">4  Requirements</text>
+  <text x="822" y="452" class="s">Editable document.</text>
+  <text x="822" y="472" class="s">Verified quotes stay when</text>
+  <text x="822" y="492" class="s">someone saves an edit.</text>
+
+  <line class="line" x1="266" y1="457" x2="286" y2="457"/>
+  <line class="line" x1="526" y1="457" x2="546" y2="457"/>
+  <line class="line" x1="786" y1="457" x2="806" y2="457"/>
+
+  <rect class="card" x="36" y="548" width="300" height="128" rx="12"/>
+  <text x="52" y="578" class="t">5  Draft ticket</text>
+  <text x="52" y="602" class="s">Created from an approved</text>
+  <text x="52" y="622" class="s">requirements document.</text>
+  <text x="52" y="642" class="s">Stays a draft until a person</text>
+  <text x="52" y="662" class="s">checks the approval box.</text>
+
+  <rect class="amber" x="370" y="548" width="340" height="128" rx="12"/>
+  <text x="386" y="578" class="t">6  GitHub, after approval</text>
+  <text x="386" y="602" class="s">A token or OAuth connection</text>
+  <text x="386" y="622" class="s">creates a real issue. Without</text>
+  <text x="386" y="642" class="s">credentials the app stores a</text>
+  <text x="386" y="662" class="s">simulated issue URL.</text>
+
+  <rect class="amber" x="744" y="548" width="300" height="128" rx="12"/>
+  <text x="760" y="578" class="t">Replies are not emailed</text>
+  <text x="760" y="602" class="s">A saved reply is stored on</text>
+  <text x="760" y="622" class="s">the ticket. Outbound email</text>
+  <text x="760" y="642" class="s">is not connected, so the</text>
+  <text x="760" y="662" class="s">customer is not notified.</text>
+
+  <line class="line" x1="336" y1="603" x2="370" y2="603"/>
+  <polygon points="370,603 358,597 358,609" fill="#0e6b52"/>
+
+  <text x="36" y="712" class="note">The conversational workspace answers from stored rows and cannot move roadmap cards.</text>
+  <text x="36" y="734" class="note">It is labeled as not a live model call, even when an OpenAI key is present.</text>
+  <text x="36" y="756" class="note">A person who is not a member of the workspace receives "Workspace not found."</text>
+</svg>

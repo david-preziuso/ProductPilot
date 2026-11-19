@@ -1,0 +1,33 @@
+flowchart TB
+  subgraph site ["Northstar website"]
+    Widget["Embeddable widget<br/>vanilla JavaScript"]
+  end
+
+  subgraph app ["Product workspace"]
+    Angular["Angular 19<br/>signed-in product"]
+  end
+
+  API["Spring Boot 3 modular monolith<br/>Java 21 REST API"]
+  DB[("PostgreSQL 16 + pgvector<br/>Flyway schema")]
+
+  Widget -->|"POST /api/public/feedback"| API
+  Angular -->|"Authenticated REST"| API
+  API --> DB
+
+  Analysis["Analysis adapter<br/>OpenAI when a key is set<br/>Demo classifier in this walkthrough"]
+  Cluster["Similarity suggestions<br/>A person confirms a theme"]
+  Score["PriorityScorer<br/>Deterministic, weights in Settings"]
+  PRD["PRD composer<br/>Editable, quotes preserved"]
+  Tickets["Engineering ticket drafts"]
+  GitHub["GitHub Issues<br/>Live with credentials<br/>Simulated URL in this demo"]
+  Email["Email ingest<br/>Signed webhook<br/>Simulator in this demo"]
+
+  API --> Analysis
+  Analysis --> DB
+  API --> Cluster
+  Cluster --> DB
+  API --> Score
+  API --> PRD
+  PRD --> Tickets
+  Tickets -->|"Only after PRD approval<br/>and explicit confirm"| GitHub
+  Email -->|"Creates stored feedback<br/>Outbound mail is not sent"| API
