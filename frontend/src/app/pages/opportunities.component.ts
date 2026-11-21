@@ -15,9 +15,14 @@ import { errorText, label } from '../core/format';
           <h1>Opportunities</h1>
           <p>Customer problems worth a closer look. Scores are calculated in the backend from the weights in Settings.</p>
         </div>
-        <button class="btn" type="button" (click)="open = !open">New opportunity</button>
+        <button class="btn" type="button" [class.primary]="!open" (click)="open = !open">New opportunity</button>
       </header>
-      @if (error) { <p class="notice">{{ error }}</p> }
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          @if (!items.length) { <button class="btn" type="button" (click)="reload()">Try again</button> }
+        </div>
+      }
       @if (open) {
         <form class="card form-grid" [formGroup]="form" (ngSubmit)="create()" style="margin-bottom:14px">
           <label class="field"><span>Title</span><input formControlName="title"></label>
@@ -30,7 +35,7 @@ import { errorText, label } from '../core/format';
         </form>
       }
       <div class="card table-wrap">
-        @if (!items.length) { <p class="empty">No opportunities yet. Create one from a feedback record or the form above.</p> }
+        @if (!error && !items.length) { <p class="empty">No opportunities yet. Create one from a feedback record or the form above.</p> }
         <table>
           <thead><tr><th>Opportunity</th><th>Score</th><th>Customers</th><th>Feedback</th><th>Status</th></tr></thead>
           <tbody>
@@ -74,7 +79,7 @@ export class OpportunitiesComponent implements OnInit {
 
   reload(): void {
     this.api.opportunities().subscribe({
-      next: (items) => this.items = items,
+      next: (items) => { this.items = items; this.error = ''; },
       error: (err) => this.error = errorText(err)
     });
   }

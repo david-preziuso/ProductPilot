@@ -14,9 +14,14 @@ import { errorText, label, when } from '../core/format';
           <h1>Dashboard</h1>
           <p>What customers are running into, calculated from this workspace.</p>
         </div>
-        <a class="btn" routerLink="/inbox">Open inbox</a>
+        <a class="btn primary" routerLink="/inbox">Open inbox</a>
       </header>
-      @if (error) { <p class="notice">{{ error }}</p> }
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          <button class="btn" type="button" (click)="load()">Try again</button>
+        </div>
+      }
       @if (loading) { <p class="muted">Loading workspace metrics…</p> }
       @if (insights) {
         <div class="metrics">
@@ -42,6 +47,7 @@ import { errorText, label, when } from '../core/format';
           <article class="card">
             <h2>Recent feedback</h2>
             <ul class="list">
+              @if (!recent.length) { <li><p class="muted">No recent feedback.</p></li> }
               @for (item of recent; track item.id) {
                 <li><a [routerLink]="['/inbox', item.id]"><strong>{{ item.title }}</strong><div class="muted">{{ item.customerName }} · {{ when(item.createdAt) }}</div></a></li>
               }
@@ -70,7 +76,11 @@ export class DashboardComponent implements OnInit {
 
   constructor(private api: ApiService) {}
 
-  ngOnInit(): void {
+  ngOnInit(): void { this.load(); }
+
+  load(): void {
+    this.loading = true;
+    this.error = '';
     this.api.insights({}).subscribe({
       next: (insights) => { this.insights = insights; this.loading = false; },
       error: (err) => { this.error = errorText(err); this.loading = false; }

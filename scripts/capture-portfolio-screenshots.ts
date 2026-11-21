@@ -71,6 +71,48 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (process.env.PP_ONLY_ROADMAP === '1') {
+    await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+    await page.locator('input[type="email"]').fill(EMAIL);
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
+    await page.setViewportSize({ width: 2100, height: 1080 });
+    await page.goto(`${BASE}/roadmap`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Roadmap' }).waitFor();
+    await page.getByRole('link', { name: 'Bulk report export' }).waitFor();
+    await page.addStyleTag({
+      content: '.page{max-width:none}.kanban{grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible}',
+    });
+    await settle(page);
+    await viewport(page, '10-roadmap.png');
+    await browser.close();
+    return;
+  }
+
+  if (process.env.PP_ONLY_PRD === '1') {
+    await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+    await page.locator('input[type="email"]').fill(EMAIL);
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
+    await page.goto(`${BASE}/opportunities/e8a5a97d-4bb6-4dc7-9d0a-fb0d24d1ff8c/prd`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Verified customer evidence' }).waitFor();
+    const story = page.locator('label.field').filter({ hasText: 'User story' });
+    const acceptance = page.locator('label.field.support-copy').filter({ hasText: 'Acceptance criteria' });
+    for (const field of [story, acceptance]) {
+      await field.locator('textarea').evaluate((area) => {
+        const input = area as HTMLTextAreaElement;
+        input.style.height = 'auto';
+        input.style.height = `${input.scrollHeight + 8}px`;
+      });
+    }
+    await element(story, '08b-prd-story.png');
+    await element(acceptance, '08c-prd-acceptance.png');
+    await browser.close();
+    return;
+  }
+
   if (process.env.PP_ONLY_INSIGHTS === '1') {
     await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
     await page.locator('input[type="email"]').fill(EMAIL);
@@ -149,15 +191,14 @@ async function main(): Promise<void> {
   await page.getByRole('link', { name: 'Open PRD' }).click();
   await page.getByRole('heading', { name: 'Verified customer evidence' }).waitFor();
   await page.getByText('I wish I could export multiple reports at once').waitFor();
-  await element(page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Verified customer evidence' }) }), '08a-prd-evidence.png');
-  const story = page.locator('label.field').filter({ hasText: 'User story' });
-  await element(story, '08b-prd-story.png');
-  const acceptance = page.locator('label.field.card').filter({ hasText: 'Acceptance criteria' });
-  await element(acceptance, '08c-prd-acceptance.png');
+  await element(page.locator('.quote').first().locator('xpath=ancestor::div[contains(@class,"tight")]'), '08a-prd-evidence.png');
+  await element(page.locator('label.field').filter({ hasText: 'User story' }), '08b-prd-story.png');
+  await element(page.locator('label.field.support-copy').filter({ hasText: 'Acceptance criteria' }), '08c-prd-acceptance.png');
   const tickets = page.locator('article.card').filter({ has: page.getByRole('heading', { name: 'Engineering tickets' }) });
   await tickets.waitFor();
   await element(tickets, '09-tickets.png');
 
+  await page.setViewportSize({ width: 2100, height: 1080 });
   await page.goto(`${BASE}/roadmap`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Roadmap' }).waitFor();
   await page.getByRole('link', { name: 'Bulk report export' }).waitFor();

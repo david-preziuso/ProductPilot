@@ -3,7 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { Member, ProjectView, Weights } from '../core/models';
-import { errorText } from '../core/format';
+import { actionError, errorText } from '../core/format';
 
 @Component({
   selector: 'app-settings',
@@ -16,8 +16,8 @@ import { errorText } from '../core/format';
           <p>Workspace access, scoring weights, the public widget, and the local email and GitHub adapters.</p>
         </div>
       </header>
-      @if (error) { <p class="notice">{{ error }}</p> }
-      @if (message) { <p class="ok">{{ message }}</p> }
+      @if (error) { <p class="notice" role="alert">{{ error }}</p> }
+      @if (message) { <p class="ok" role="status">{{ message }}</p> }
       <div class="grid-2">
         <form class="card stack" [formGroup]="weights" (ngSubmit)="saveWeights()">
           <h2>Priority weights</h2>
@@ -25,7 +25,7 @@ import { errorText } from '../core/format';
           @for (field of weightFields; track field) {
             <label class="field"><span>{{ field }}</span><input [formControlName]="field" type="number" min="0" max="100"></label>
           }
-          <button class="btn primary" type="submit">Save weights and rescore</button>
+          <button class="btn primary" type="submit" [disabled]="busy">Save weights and rescore</button>
         </form>
         <form class="card stack" [formGroup]="projectForm" (ngSubmit)="saveProject()">
           <h2>Feedback widget</h2>
@@ -36,7 +36,7 @@ import { errorText } from '../core/format';
           }
           <label class="field"><span>Allowed domains</span><input formControlName="allowedDomains" placeholder="localhost, example.com"></label>
           <label class="field"><span>Accent color</span><input formControlName="accentColor"></label>
-          <button class="btn" type="submit">Save widget settings</button>
+          <button class="btn" type="submit" [disabled]="busy">Save widget settings</button>
         </form>
         <article class="card stack">
           <h2>Members</h2>
@@ -44,7 +44,7 @@ import { errorText } from '../core/format';
           <form [formGroup]="member" (ngSubmit)="addMember()" class="form-grid">
             <label class="field"><span>Existing user email</span><input formControlName="email" type="email"></label>
             <label class="field"><span>Role</span><select formControlName="role"><option value="MEMBER">Member</option><option value="OWNER">Owner</option></select></label>
-            <button class="btn" type="submit">Add member</button>
+            <button class="btn" type="submit" [disabled]="busy">Add member</button>
           </form>
           <p class="muted">The person must already have a ProductPilot account.</p>
         </article>
@@ -54,7 +54,7 @@ import { errorText } from '../core/format';
           <p class="muted">Mode: {{ githubMode }} · Repository: {{ repo }}</p>
           <form [formGroup]="github" (ngSubmit)="saveRepo()" class="row">
             <input formControlName="repo" placeholder="owner/name" aria-label="GitHub repository">
-            <button class="btn" type="submit">Save repository</button>
+            <button class="btn" type="submit" [disabled]="busy">Save repository</button>
           </form>
           <button class="btn" type="button" (click)="connect()">Start GitHub authorization</button>
         </article>
@@ -67,12 +67,12 @@ import { errorText } from '../core/format';
           <label class="field"><span>Message id</span><input formControlName="externalMessageId"></label>
           <label class="field"><span>Thread id</span><input formControlName="threadId"></label>
           <label class="field"><span>Body</span><textarea formControlName="body"></textarea></label>
-          <button class="btn primary" type="submit">Ingest simulated email</button>
+          <button class="btn" type="submit" [disabled]="busy">Ingest simulated email</button>
         </form>
       </div>
     </section>
   `,
-  styles: [`pre { white-space: pre-wrap; background: #f6f1e8; padding: 12px; border-radius: 12px; }`]
+  styles: [`pre { white-space: pre-wrap; background: var(--inset); padding: 12px; border-radius: 12px; }`]
 })
 export class SettingsComponent implements OnInit {
   members: Member[] = [];
@@ -83,6 +83,7 @@ export class SettingsComponent implements OnInit {
   repo = '';
   error = '';
   message = '';
+  busy = false;
   weightFields: (keyof Weights)[] = ['customers', 'frequency', 'urgency', 'alignment', 'impact', 'effort'];
   weights;
   projectForm;
@@ -126,31 +127,39 @@ export class SettingsComponent implements OnInit {
   }
 
   saveWeights(): void {
+    if (this.busy) return;
+    this.busy = true;
     this.api.saveWeights(this.weights.getRawValue()).subscribe({
-      next: () => this.message = 'Weights saved. Opportunities were rescored.',
-      error: (err) => this.error = errorText(err)
+      next: () => { this.busy = false; this.error = ''; this.message = 'Weights saved. Opportunities were rescored.'; },
+      error: (err) => { this.busy = false; this.message = ''; this.error = actionError(err, 'The weights could not be saved. Try again.'); }
     });
   }
 
   saveProject(): void {
+    if (this.busy) return;
+    this.busy = true;
     this.api.updateProject(this.projectForm.getRawValue()).subscribe({
-      next: (project) => { this.project = project; this.message = 'Widget settings saved.'; },
-      error: (err) => this.error = errorText(err)
+      next: (project) => { this.busy = false; this.project = project; this.error = ''; this.message = 'Widget settings saved.'; },
+      error: (err) => { this.busy = false; this.message = ''; this.error = actionError(err, 'The widget settings could not be saved. Try again.'); }
     });
   }
 
   addMember(): void {
+    if (this.busy) return;
+    this.busy = true;
     const value = this.member.getRawValue();
     this.api.addMember(value.email, value.role).subscribe({
-      next: (member) => { this.members = [...this.members, member]; this.message = `${member.fullName} can access this workspace.`; },
-      error: (err) => this.error = errorText(err)
+      next: (member) => { this.busy = false; this.members = [...this.members, member]; this.message = `${member.fullName} can access this workspace.`; },
+      error: (err) => { this.busy = false; this.error = errorText(err); }
     });
   }
 
   saveRepo(): void {
+    if (this.busy) return;
+    this.busy = true;
     this.api.saveRepo(this.github.getRawValue().repo).subscribe({
-      next: () => this.message = 'Repository saved. Issues stay simulated until a token is connected.',
-      error: (err) => this.error = errorText(err)
+      next: () => { this.busy = false; this.error = ''; this.message = 'Repository saved. Issues stay simulated until a token is connected.'; },
+      error: (err) => { this.busy = false; this.message = ''; this.error = actionError(err, 'The repository could not be saved. Try again.'); }
     });
   }
 
@@ -165,10 +174,12 @@ export class SettingsComponent implements OnInit {
   }
 
   simulate(): void {
+    if (this.busy) return;
+    this.busy = true;
     const value = this.email.getRawValue();
     this.api.simulateEmail(value).subscribe({
-      next: (result) => this.message = result.duplicate ? 'That message id was already ingested.' : `Ticket ${result.ticketId} is in the inbox.`,
-      error: (err) => this.error = errorText(err)
+      next: (result) => { this.busy = false; this.message = result.duplicate ? 'That message id was already ingested.' : `Ticket ${result.ticketId} is in the inbox.`; },
+      error: (err) => { this.busy = false; this.error = errorText(err); }
     });
   }
 }

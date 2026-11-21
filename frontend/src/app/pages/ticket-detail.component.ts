@@ -3,7 +3,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { Member, TicketDetail } from '../core/models';
-import { errorText, label, when } from '../core/format';
+import { actionError, errorText, label, when } from '../core/format';
 
 @Component({
   selector: 'app-ticket-detail',
@@ -11,7 +11,13 @@ import { errorText, label, when } from '../core/format';
   template: `
     <section class="page">
       <a routerLink="/inbox">Back to inbox</a>
-      @if (error) { <p class="notice">{{ error }}</p> }
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          @if (!ticket) { <button class="btn" type="button" (click)="load()">Try again</button> }
+        </div>
+      }
+      @if (message) { <p class="ok" role="status">{{ message }}</p> }
       @if (ticket) {
         <header class="page-head">
           <div>
@@ -35,7 +41,7 @@ import { errorText, label, when } from '../core/format';
             @for (note of ticket.notes; track note.id) { <p>{{ note.body }} <span class="muted">{{ note.author }} · {{ when(note.createdAt) }}</span></p> }
             <form [formGroup]="note" (ngSubmit)="addNote()">
               <label class="field"><span>Add an internal note</span><textarea formControlName="body"></textarea></label>
-              <button class="btn" type="submit">Save note</button>
+              <button class="btn" type="submit" [disabled]="busy">Save note</button>
             </form>
           </article>
           <form class="card stack" [formGroup]="form" (ngSubmit)="save()">
@@ -47,13 +53,13 @@ import { errorText, label, when } from '../core/format';
               <select formControlName="assignedTo"><option value="">Unassigned</option>@for (member of members; track member.userId) { <option [value]="member.userId">{{ member.fullName }}</option> }</select>
             </label>
             <label class="field"><span>Resolution notes</span><textarea formControlName="resolutionNotes"></textarea></label>
-            <button class="btn primary" type="submit">Update ticket</button>
+            <button class="btn primary" type="submit" [disabled]="busy">Update ticket</button>
           </form>
           <form class="card stack" [formGroup]="reply" (ngSubmit)="sendReply()">
             <h2>Reply to customer</h2>
             <p class="muted">The reply is saved on this ticket and the status becomes Waiting on Customer. Outbound email is not connected, so the customer is not notified.</p>
             <label class="field"><span>Message</span><textarea formControlName="body"></textarea></label>
-            <button class="btn primary" type="submit">Save reply</button>
+            <button class="btn" type="submit" [disabled]="busy">Save reply</button>
           </form>
         </div>
       }
@@ -64,6 +70,9 @@ export class TicketDetailComponent implements OnInit {
   ticket: TicketDetail | null = null;
   members: Member[] = [];
   error = '';
+  message = '';
+  busy = false;
+  private recordId = '';
   label = label;
   when = when;
   statuses = ['OPEN', 'PENDING', 'WAITING_ON_CUSTOMER', 'RESOLVED', 'CLOSED'];
@@ -80,10 +89,15 @@ export class TicketDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.members().subscribe({ next: (members) => this.members = members });
-    const id = this.route.snapshot.paramMap.get('id') || '';
-    this.api.ticket(id).subscribe({
+    this.recordId = this.route.snapshot.paramMap.get('id') || '';
+    this.load();
+  }
+
+  load(): void {
+    this.api.ticket(this.recordId).subscribe({
       next: (ticket) => {
         this.ticket = ticket;
+        this.error = '';
         this.form.patchValue({
           status: ticket.status, priority: ticket.priority,
           assignedTo: ticket.assignedTo || '', resolutionNotes: ticket.resolutionNotes || ''
@@ -94,31 +108,37 @@ export class TicketDetailComponent implements OnInit {
   }
 
   save(): void {
-    if (!this.ticket) return;
+    if (!this.ticket || this.busy) return;
+    this.busy = true;
     const value = this.form.getRawValue();
     this.api.updateTicketStatus(this.ticket.id, { ...value, assignedTo: value.assignedTo || null }).subscribe({
-      next: (ticket) => this.ticket = ticket,
-      error: (err) => this.error = errorText(err)
+      next: (ticket) => { this.ticket = ticket; this.busy = false; this.error = ''; this.message = 'Ticket updated.'; },
+      error: (err) => { this.busy = false; this.error = actionError(err, 'The ticket could not be updated. Try again.'); this.message = ''; }
     });
   }
 
   addNote(): void {
-    if (!this.ticket || !this.note.value.body) return;
+    if (!this.ticket || !this.note.value.body || this.busy) return;
+    this.busy = true;
     this.api.ticketNote(this.ticket.id, this.note.getRawValue().body).subscribe({
-      next: (ticket) => { this.ticket = ticket; this.note.reset({ body: '' }); },
-      error: (err) => this.error = errorText(err)
+      next: (ticket) => { this.ticket = ticket; this.note.reset({ body: '' }); this.busy = false; this.error = ''; this.message = 'Note saved.'; },
+      error: (err) => { this.busy = false; this.error = actionError(err, 'The note could not be saved. Try again.'); this.message = ''; }
     });
   }
 
   sendReply(): void {
-    if (!this.ticket || !this.reply.value.body) return;
+    if (!this.ticket || !this.reply.value.body || this.busy) return;
+    this.busy = true;
     this.api.replyToCustomer(this.ticket.id, this.reply.getRawValue().body).subscribe({
       next: (ticket) => {
         this.ticket = ticket;
         this.reply.reset({ body: '' });
         this.form.patchValue({ status: ticket.status });
+        this.busy = false;
+        this.error = '';
+        this.message = 'Reply saved.';
       },
-      error: (err) => this.error = errorText(err)
+      error: (err) => { this.busy = false; this.error = actionError(err, 'The reply could not be saved. Try again.'); this.message = ''; }
     });
   }
 }

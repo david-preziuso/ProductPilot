@@ -3,85 +3,105 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { EvidenceItem, GeneratedTicket, Prd, PrdContent } from '../core/models';
-import { errorText, joined, lines, when } from '../core/format';
+import { actionError, errorText, joined, label, lines, when } from '../core/format';
 
 @Component({
   selector: 'app-prd',
   imports: [FormsModule, RouterLink],
   template: `
     <section class="page">
-      @if (prd) { <a [routerLink]="['/opportunities', prd.opportunityId]">Back to opportunity</a> }
-      @if (error) { <p class="notice">{{ error }}</p> }
+      @if (prd) { <a class="back-link" [routerLink]="['/opportunities', prd.opportunityId]">Back to opportunity</a> }
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          @if (!prd) { <button class="btn" type="button" (click)="load()">Try again</button> }
+        </div>
+      }
+      @if (message) { <p class="ok" role="status">{{ message }}</p> }
       @if (loading) { <p class="muted">Preparing the requirements document…</p> }
       @if (prd) {
         <header class="page-head">
           <div>
             <h1>{{ prd.title }}</h1>
-            <p>Version {{ prd.currentVersion }} · {{ prd.status }} · {{ origin }}</p>
+            <p>Version {{ prd.currentVersion }} · {{ label(prd.status) }} · {{ origin }}</p>
           </div>
           <div class="actions">
             <button class="btn" type="button" (click)="save(null)" [disabled]="busy">Save edit</button>
-            <button class="btn primary" type="button" (click)="save('APPROVED')" [disabled]="busy">Approve PRD</button>
+            <button class="btn" type="button" [class.primary]="prd.status !== 'APPROVED'" (click)="save('APPROVED')" [disabled]="busy">Approve PRD</button>
           </div>
         </header>
-        <div class="grid-2">
-          <div class="stack">
-            <label class="field card"><span>Executive summary</span><textarea [(ngModel)]="summary"></textarea></label>
-            <label class="field card"><span>Customer problem</span><textarea [(ngModel)]="problem"></textarea></label>
-            <article class="card">
-              <h2>Verified customer evidence</h2>
-              <p class="muted">These quotes come from stored feedback. Saving an edit keeps them.</p>
-              @for (item of evidence; track item.feedbackId) {
-                <p class="quote"><a [routerLink]="['/inbox', item.feedbackId]">{{ item.customerName }}</a>: {{ item.quote }}</p>
-              }
-              @if (!evidence.length) { <p class="muted">No customer evidence is linked.</p> }
-            </article>
-            <label class="field card"><span>Proposed solution (suggestion)</span><textarea [(ngModel)]="solution"></textarea></label>
-            <label class="field card"><span>Target users</span><textarea [(ngModel)]="users"></textarea></label>
-            <label class="field card"><span>Goals, one per line</span><textarea [(ngModel)]="goals"></textarea></label>
-            <label class="field card"><span>Non-goals, one per line</span><textarea [(ngModel)]="nonGoals"></textarea></label>
-            <label class="field card"><span>Functional requirements, one per line</span><textarea [(ngModel)]="requirements"></textarea></label>
-            <label class="field card"><span>Non-functional requirements</span><textarea [(ngModel)]="nfr"></textarea></label>
-            <label class="field card"><span>User story</span><textarea [(ngModel)]="story"></textarea></label>
-            <label class="field card"><span>Acceptance criteria</span><textarea [(ngModel)]="acceptance"></textarea></label>
-            <label class="field card"><span>Dependencies</span><textarea [(ngModel)]="dependencies"></textarea></label>
-            <label class="field card"><span>Risks</span><textarea [(ngModel)]="risks"></textarea></label>
-            <label class="field card"><span>Open questions</span><textarea [(ngModel)]="questions"></textarea></label>
-            <label class="field card"><span>Success metrics</span><textarea [(ngModel)]="metrics"></textarea></label>
+        <div class="groups doc">
+          <article class="card cluster">
+            <h2>Problem</h2>
+            <label class="field support-copy"><span>Executive summary</span><textarea [(ngModel)]="summary"></textarea></label>
+            <label class="field lead-copy"><span>Customer problem</span><textarea [(ngModel)]="problem"></textarea></label>
+            <h3>Verified customer evidence</h3>
+            <p class="muted">These quotes come from stored feedback. Saving an edit keeps them.</p>
+            @if (evidence.length) {
+              <div class="tight">
+                @for (item of evidence; track item.feedbackId) {
+                  <p class="quote"><a [routerLink]="['/inbox', item.feedbackId]">{{ item.customerName }}</a>: {{ item.quote }}</p>
+                }
+              </div>
+            } @else { <p class="muted">No customer evidence is linked.</p> }
+          </article>
+          <article class="card cluster">
+            <h2>Solution</h2>
+            <label class="field support-copy"><span>Proposed solution (suggestion)</span><textarea [(ngModel)]="solution"></textarea></label>
+            <label class="field support-copy"><span>Target users</span><textarea [(ngModel)]="users"></textarea></label>
+            <label class="field support-copy"><span>Goals, one per line</span><textarea [(ngModel)]="goals"></textarea></label>
+            <label class="field support-copy"><span>Non-goals, one per line</span><textarea [(ngModel)]="nonGoals"></textarea></label>
+          </article>
+          <article class="card cluster">
+            <h2>Requirements</h2>
+            <label class="field support-copy"><span>Functional requirements, one per line</span><textarea [(ngModel)]="requirements"></textarea></label>
+            <label class="field support-copy"><span>Non-functional requirements</span><textarea [(ngModel)]="nfr"></textarea></label>
+            <label class="field support-copy"><span>User story</span><textarea [(ngModel)]="story"></textarea></label>
+            <label class="field support-copy"><span>Acceptance criteria</span><textarea [(ngModel)]="acceptance"></textarea></label>
+            <label class="field support-copy"><span>Dependencies</span><textarea [(ngModel)]="dependencies"></textarea></label>
+            <label class="field support-copy"><span>Success metrics</span><textarea [(ngModel)]="metrics"></textarea></label>
+          </article>
+          <article class="card cluster">
+            <h2>Risks</h2>
+            <label class="field support-copy"><span>Risks</span><textarea [(ngModel)]="risks"></textarea></label>
+            <label class="field support-copy"><span>Open questions</span><textarea [(ngModel)]="questions"></textarea></label>
             @if (missing.length) {
-              <article class="card"><h2>Missing information</h2>@for (item of missing; track item) { <p>{{ item }}</p> }</article>
+              <h3>Missing information</h3>
+              <div class="tight">
+                @for (item of missing; track item) { <p>{{ item }}</p> }
+              </div>
             }
-          </div>
-          <div class="stack">
-            <article class="card">
-              <h2>Version history</h2>
+          </article>
+          <article class="card cluster">
+            <h2>Engineering tickets</h2>
+            <p class="muted">Tickets are drafts until you approve a GitHub issue. Demo mode stores a simulated issue URL.</p>
+            <button class="btn" type="button" (click)="draftTickets()" [disabled]="busy">Draft tickets from this PRD</button>
+            @for (ticket of tickets; track ticket.id) {
+              <div class="ticket cluster">
+                <label class="field"><span>Title</span><input [(ngModel)]="ticket.title"></label>
+                <label class="field"><span>Description</span><textarea [(ngModel)]="ticket.description"></textarea></label>
+                <label class="field"><span>Acceptance criteria</span><textarea [(ngModel)]="ticket.acceptanceCriteria"></textarea></label>
+                <label class="field"><span>Test cases</span><textarea [(ngModel)]="ticket.testCases"></textarea></label>
+                <p class="muted">{{ label(ticket.status) }} @if (ticket.demoIssue) { · simulated issue }</p>
+                @if (ticket.githubIssueUrl) { <a [href]="ticket.githubIssueUrl" target="_blank" rel="noreferrer">{{ ticket.githubIssueUrl }}</a> }
+                <div class="actions">
+                  <button class="btn" type="button" (click)="saveTicket(ticket)" [disabled]="busy">Save ticket</button>
+                  @if (ticket.status !== 'PUBLISHED') {
+                    <label><input type="checkbox" [(ngModel)]="approvals[ticket.id]"> I approve creating this issue</label>
+                    <button class="btn" type="button" [class.primary]="prd.status === 'APPROVED' && ticket.id === nextTicketId" (click)="publish(ticket)" [disabled]="busy || !approvals[ticket.id]">Create issue</button>
+                  }
+                </div>
+              </div>
+            }
+          </article>
+          <article class="card cluster">
+            <h2>Version history</h2>
+            <div class="tight">
               @for (version of prd.versions; track version.id) {
                 <p>v{{ version.versionNumber }} · {{ version.changeSummary }} <span class="muted">{{ when(version.createdAt) }}</span></p>
               }
-            </article>
-            <article class="card stack">
-              <h2>Engineering tickets</h2>
-              <p class="muted">Tickets are drafts until you approve a GitHub issue. Demo mode stores a simulated issue URL.</p>
-              <button class="btn" type="button" (click)="draftTickets()" [disabled]="busy">Draft tickets from this PRD</button>
-              @for (ticket of tickets; track ticket.id) {
-                <div class="stack">
-                  <label class="field"><span>Title</span><input [(ngModel)]="ticket.title"></label>
-                  <label class="field"><span>Description</span><textarea [(ngModel)]="ticket.description"></textarea></label>
-                  <label class="field"><span>Acceptance criteria</span><textarea [(ngModel)]="ticket.acceptanceCriteria"></textarea></label>
-                  <label class="field"><span>Test cases</span><textarea [(ngModel)]="ticket.testCases"></textarea></label>
-                  <p class="muted">{{ ticket.status }} @if (ticket.demoIssue) { · simulated issue }</p>
-                  @if (ticket.githubIssueUrl) { <a [href]="ticket.githubIssueUrl" target="_blank" rel="noreferrer">{{ ticket.githubIssueUrl }}</a> }
-                  <div class="actions">
-                    <button class="btn" type="button" (click)="saveTicket(ticket)">Save ticket</button>
-                    @if (ticket.status !== 'PUBLISHED') {
-                      <label><input type="checkbox" [(ngModel)]="approvals[ticket.id]"> I approve creating this issue</label>
-                      <button class="btn primary" type="button" (click)="publish(ticket)" [disabled]="!approvals[ticket.id]">Create issue</button>
-                    }
-                  </div>
-                </div>
-              }
-            </article>
-          </div>
+            </div>
+          </article>
         </div>
       }
     </section>
@@ -94,7 +114,13 @@ export class PrdComponent implements OnInit {
   loading = true;
   busy = false;
   error = '';
+  message = '';
   when = when;
+  label = label;
+
+  get nextTicketId(): string | null {
+    return this.tickets.find((ticket) => ticket.status !== 'PUBLISHED')?.id ?? null;
+  }
   summary = '';
   problem = '';
   solution = '';
@@ -115,16 +141,23 @@ export class PrdComponent implements OnInit {
 
   constructor(private api: ApiService, private route: ActivatedRoute) {}
 
+  private opportunityId = '';
+
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id') || '';
-    this.api.generatePrd(id).subscribe({
-      next: (prd) => { this.bind(prd); this.loading = false; this.loadTickets(); },
+    this.opportunityId = this.route.snapshot.paramMap.get('id') || '';
+    this.load();
+  }
+
+  load(): void {
+    this.loading = true;
+    this.api.generatePrd(this.opportunityId).subscribe({
+      next: (prd) => { this.bind(prd); this.error = ''; this.loading = false; this.loadTickets(); },
       error: (err) => { this.error = errorText(err); this.loading = false; }
     });
   }
 
   save(status: string | null): void {
-    if (!this.prd) return;
+    if (!this.prd || this.busy) return;
     this.busy = true;
     const content: PrdContent = {
       ...this.prd.content,
@@ -146,13 +179,13 @@ export class PrdComponent implements OnInit {
       missingInformation: this.missing
     };
     this.api.savePrd(this.prd.id, content, status === 'APPROVED' ? 'Approved by a product manager' : 'Edited by a person', status).subscribe({
-      next: (prd) => { this.bind(prd); this.busy = false; },
-      error: (err) => { this.error = errorText(err); this.busy = false; }
+      next: (prd) => { this.bind(prd); this.busy = false; this.error = ''; this.message = status === 'APPROVED' ? 'PRD approved.' : 'Edit saved.'; },
+      error: (err) => { this.error = actionError(err, status === 'APPROVED' ? 'The PRD could not be approved. Try again.' : 'The edit could not be saved. Try again.'); this.message = ''; this.busy = false; }
     });
   }
 
   draftTickets(): void {
-    if (!this.prd) return;
+    if (!this.prd || this.busy) return;
     this.busy = true;
     this.api.generateTickets(this.prd.id).subscribe({
       next: (tickets) => { this.tickets = tickets; this.busy = false; },
@@ -161,17 +194,19 @@ export class PrdComponent implements OnInit {
   }
 
   saveTicket(ticket: GeneratedTicket): void {
+    if (this.busy) return;
+    this.busy = true;
     this.api.updateTicket(ticket.id, {
       title: ticket.title, description: ticket.description, requirements: ticket.requirements,
       acceptanceCriteria: ticket.acceptanceCriteria, dependencies: ticket.dependencies, testCases: ticket.testCases
     }).subscribe({
-      next: (saved) => this.replace(saved),
-      error: (err) => this.error = errorText(err)
+      next: (saved) => { this.replace(saved); this.busy = false; this.error = ''; this.message = 'Ticket draft saved.'; },
+      error: (err) => { this.busy = false; this.error = actionError(err, 'The ticket draft could not be saved. Try again.'); this.message = ''; }
     });
   }
 
   publish(ticket: GeneratedTicket): void {
-    if (!this.approvals[ticket.id]) return;
+    if (!this.approvals[ticket.id] || this.busy) return;
     this.busy = true;
     this.api.publishTicket(ticket.id, true).subscribe({
       next: (saved) => { this.replace(saved); this.busy = false; },

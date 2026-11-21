@@ -28,7 +28,7 @@ import { errorText } from '../core/format';
             <label class="field"><span>Question</span><textarea [formControl]="question"></textarea></label>
             <button class="btn primary" type="submit" [disabled]="busy || !question.value.trim()">Ask</button>
           </form>
-          @if (error) { <p class="notice">{{ error }}</p> }
+          @if (error) { <p class="notice" role="alert">{{ error }}</p> }
           @if (answer) {
             <article class="bubble">
               <span class="pill warn">Grounded summary · {{ answer.demo ? 'not a live model call' : 'model assisted' }}</span>

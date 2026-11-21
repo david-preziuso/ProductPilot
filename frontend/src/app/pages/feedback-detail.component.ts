@@ -3,7 +3,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { FeedbackDetail, Member } from '../core/models';
-import { errorText, label, when } from '../core/format';
+import { actionError, errorText, label, when } from '../core/format';
 
 @Component({
   selector: 'app-feedback-detail',
@@ -11,7 +11,13 @@ import { errorText, label, when } from '../core/format';
   template: `
     <section class="page">
       <a routerLink="/inbox">Back to inbox</a>
-      @if (error) { <p class="notice">{{ error }}</p> }
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          @if (!item) { <button class="btn" type="button" (click)="load(recordId)">Try again</button> }
+        </div>
+      }
+      @if (message) { <p class="ok" role="status">{{ message }}</p> }
       @if (loading) { <p class="muted">Loading feedback…</p> }
       @if (item) {
         <header class="page-head">
@@ -21,7 +27,7 @@ import { errorText, label, when } from '../core/format';
           </div>
           <div class="actions">
             <button class="btn" type="button" (click)="openTicket()" [disabled]="busy">Open support ticket</button>
-            <button class="btn primary" type="button" (click)="createOpportunity()" [disabled]="busy">Create opportunity</button>
+            <button class="btn" type="button" (click)="createOpportunity()" [disabled]="busy">Create opportunity</button>
           </div>
         </header>
         <div class="grid-2">
@@ -108,7 +114,9 @@ export class FeedbackDetailComponent implements OnInit {
   members: Member[] = [];
   loading = true;
   busy = false;
+  recordId = '';
   error = '';
+  message = '';
   label = label;
   when = when;
   statuses = ['NEW', 'TRIAGED', 'IN_PROGRESS', 'WAITING_ON_CUSTOMER', 'RESOLVED', 'CLOSED'];
@@ -138,10 +146,12 @@ export class FeedbackDetailComponent implements OnInit {
   }
 
   load(id: string): void {
+    this.recordId = id;
     this.loading = true;
     this.api.feedbackDetail(id).subscribe({
       next: (item) => {
         this.item = item;
+        this.error = '';
         this.form.patchValue({
           status: item.status, priority: item.priority, category: item.category,
           productArea: item.productArea || '', assignedTo: item.assignedTo || '', title: item.title
@@ -161,8 +171,8 @@ export class FeedbackDetailComponent implements OnInit {
       status: value.status, priority: value.priority, category: value.category,
       productArea, assignedTo: value.assignedTo || null, title: value.title
     }).subscribe({
-      next: (item) => { this.item = item; this.busy = false; },
-      error: (err) => { this.error = errorText(err); this.busy = false; }
+      next: (item) => { this.item = item; this.busy = false; this.error = ''; this.message = 'Triage saved.'; },
+      error: (err) => { this.error = actionError(err, 'The triage could not be saved. Try again.'); this.message = ''; this.busy = false; }
     });
   }
 

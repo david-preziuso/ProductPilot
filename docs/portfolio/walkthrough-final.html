@@ -87,7 +87,7 @@
   <p>ProductPilot is an AI-assisted product management platform for early-stage startups. One workspace holds a company’s feedback, the decision about what to build, and the engineering ticket.</p>
   <p><strong>The problem.</strong> Startups collect feedback on the website, in support, and in email. The hard part is organizing those requests, noticing that different wordings are one problem, and turning that into something engineering can build. The customer’s sentence is usually shortened at each handoff.</p>
   <p><strong>The solution.</strong> ProductPilot centralizes the notes, suggests a category, lets a person confirm a recurring problem, and calculates a priority score the team can inspect. From that opportunity it drafts an editable requirements document and an engineering ticket. The original quotes stay attached. A person approves the ticket. The software does not make the product decision.</p>
-  <p>This walkthrough uses Northstar Analytics, a fictional company, and one problem: customers want to export several reports at once. Screenshots are from the running demo at 1440×900, at twice the device resolution. Counts are synthetic workspace data, not customers of ProductPilot.</p>
+  <p>This walkthrough uses Northstar Analytics, a fictional company, and one problem: customers want to export several reports at once. Screenshots are from the running demo, mostly at 1440×900 and twice the device resolution. The roadmap figure is wider so the six columns fit. Counts are synthetic workspace data, not customers of ProductPilot.</p>
   <div class="path">
     <article><p><strong>1. Collect</strong> Dashboard, website widget, and one inbox.</p></article>
     <article><p><strong>2. Analyze</strong> Keep the customer’s words, classify the note, and look across the workspace.</p></article>
@@ -109,8 +109,8 @@
   <p>Each company gets its own workspace. A person who is not a member receives “Workspace not found.” Northstar never sees another company’s notes.</p>
   <h3>1. Product dashboard</h3>
   <figure>
-    <img src="../screenshots/portfolio/01-dashboard.png" alt="Northstar dashboard with 54 feedback items, 10 open tickets, and recurring problems."/>
-    <figcaption><strong>Northstar after sign-in.</strong> Counts come from feedback stored for this workspace. Recurring problems here rank complaints, so Bulk report export appears as a small complaint group: 2 customers and 2 submissions. The scored opportunity later is a separate record, with 7 customers and 8 submissions. This figure was taken before the extra widget note on the next page.</figcaption>
+    <img src="../screenshots/portfolio/01-dashboard.png" alt="Northstar dashboard with 55 feedback items, 10 open tickets, 19 feature requests, and recurring problems."/>
+    <figcaption><strong>Northstar after sign-in.</strong> Feedback 55, none new this week, 10 open tickets, and 19 feature requests. Recurring problems rank complaints, so Bulk report export appears as a small complaint group: 2 customers and 2 submissions. The scored opportunity later is a separate record, with 7 customers and 8 submissions. Recent feedback already includes Nora Pell’s keyboard-shortcut request. That note is not one of the eight export submissions.</figcaption>
   </figure>
   <p>Widget notes, notes a teammate adds, and inbound email share one inbox. In this demo, inbound email is a signed-webhook simulator. A reply saved on a ticket is stored, and the status can become Waiting on Customer. Outbound email is not sent.</p>
 </section>
@@ -128,7 +128,7 @@
   </div>
   <figure>
     <img src="../screenshots/portfolio/03b-submitted-inbox.png" alt="Inbox rows for Nora Pell’s new feature request and an older search-shortcut note."/>
-    <figcaption><strong>The same note, in the inbox.</strong> Nora Pell, Feature request, New, received the day of this capture, source Widget. The filter also lists an older note, Search shortcut. Neither row is linked to Bulk report export.</figcaption>
+    <figcaption><strong>The same note, in the inbox.</strong> Nora Pell, Feature request, New, received November 15, 2026, source Widget. The filter also lists an older note, Search shortcut, from Hannah Kim. Neither row is linked to Bulk report export.</figcaption>
   </figure>
 </section>
 
@@ -154,9 +154,9 @@
     <figcaption><strong>Labeled Simulated.</strong> This demo has no OpenAI key, so a local classifier produced the summary, urgency, and sentiment. The supporting quote is a substring of the note. If a key is set, the same step calls OpenAI and falls back to the local classifier when that call fails.</figcaption>
   </figure>
   <h3>5. Identify recurring customer problems</h3>
-  <figure class="insights">
-    <img src="../screenshots/portfolio/05-insights-clean.png" alt="Insights page with Bulk report export as the longest bar under most requested features."/>
-    <figcaption><strong>Across the workspace.</strong> Most requested features ranks feature requests. The Bulk report export bar is 9. That is not the opportunity’s 8 linked submissions. Themes stay Suggested until a person presses Confirm group. This figure was captured before Nora Pell’s note, and it ends on a complete theme row. More themes sit further down the page.</figcaption>
+  <figure>
+    <img src="../screenshots/portfolio/05-insights.png" alt="Insights page with Bulk report export as the longest bar under most requested features."/>
+    <figcaption><strong>Across the workspace.</strong> Feedback is 55, the same count as the dashboard. Most requested features ranks feature requests. The Bulk report export bar is 9. That is not the opportunity’s 8 linked submissions. Dark mode at night is still Suggested. Similar wording is grouped only after a person presses Confirm group. Monday usage email is already Confirmed.</figcaption>
   </figure>
 </section>
 
@@ -188,7 +188,7 @@
 <section class="break">
   <figure>
     <img src="../screenshots/portfolio/07-opportunity.png" alt="Bulk report export detail with urgency 4, alignment 5, a blank business impact, and effort 3."/>
-    <figcaption><strong>The same opportunity, opened.</strong> Urgency is 4, alignment is 5, effort is 3, and business impact is blank, so that factor is excluded. The merge form is a general control. This opportunity’s status is Planned, not Declined. Saving recalculates the score. The application does not move the roadmap card.</figcaption>
+    <figcaption><strong>The same opportunity, opened.</strong> Urgency is 4, alignment is 5, effort is 3, and business impact is blank, so that factor is excluded. Saving recalculates the score. The list and the roadmap both keep this record Planned. The application does not move the roadmap card.</figcaption>
   </figure>
   <h3>How 83.19 is calculated</h3>
   <p>Default weights sum to 100: distinct customers 25, frequency 20, urgency 20, strategic alignment 15, business impact 10, effort 10. Customers reach 100 at 8 people. Frequency reaches 100 at 10 submissions. A 1–5 judgment is divided by 5. Effort is reversed, so effort 1 scores 100 and effort 5 scores 20.</p>
@@ -222,7 +222,7 @@
       <img src="../screenshots/portfolio/09-tickets.png" alt="A draft engineering ticket with the approval checkbox unchecked and no issue URL."/>
     </figure>
     <div>
-      <p><strong>A draft, not an issue.</strong> The status is DRAFT. “I approve creating this issue” is unchecked, and no issue URL is shown. This capture did not press Create issue.</p>
+      <p><strong>A draft, not an issue.</strong> The status reads Draft. “I approve creating this issue” is unchecked, and no issue URL is shown. This capture did not press Create issue.</p>
       <p>Publishing requires that checkbox. A second publish is rejected. With GitHub credentials, approval creates a real issue. Without them, the app stores a simulated URL such as a demo GitHub link, and marks it as a demo. Neither happened for Bulk report export.</p>
       <p>The seeder publishes a different opportunity, dashboard load time. That is not the ticket in this figure.</p>
     </div>
@@ -242,7 +242,7 @@
   <h3>9. Manage the product roadmap</h3>
   <figure>
     <img src="../screenshots/portfolio/10-roadmap.png" alt="Roadmap with six columns and Bulk report export in Planned, score 83.19."/>
-    <figcaption><strong>Bulk report export is in Planned.</strong> The card still shows 7 customers, 8 notes, and 83.19. Columns are Backlog, Investigation Pending, Planned, In Development, Shipped, and Declined. A person drags a card. The move is saved. Analysis does not move cards.</figcaption>
+    <figcaption><strong>Bulk report export is in Planned.</strong> The card still shows 7 customers, 8 notes, and 83.19, and its Move to control is set to Planned. Columns are Backlog, Investigation Pending, Planned, In Development, Shipped, and Declined. A person drags a card or chooses a column. The move is saved. Analysis does not move cards. This figure is wider than the others so all six columns fit. In the app the board scrolls sideways.</figcaption>
   </figure>
   <table>
     <thead><tr><th>Step</th><th>What this capture shows</th></tr></thead>
@@ -283,7 +283,7 @@
     <article><p><strong>Workspace isolation.</strong> Membership is checked on each request. A non-member gets “Workspace not found.”</p></article>
     <article><p><strong>Deterministic scoring.</strong> PriorityScorer is ordinary Java. The same inputs and weights produce the same score. Missing factors are excluded, not filled in.</p></article>
     <article><p><strong>Evidence-preserving requirements.</strong> A supporting quote is kept only when it appears in the stored note. Saving an edit does not replace the verified quotes.</p></article>
-    <article><p><strong>Human approval.</strong> Themes are confirmed by a person. Tickets are drafted only from an approved document, and an issue is created only after a checkbox. Roadmap cards move only when someone drags them.</p></article>
+    <article><p><strong>Human approval.</strong> Themes are confirmed by a person. Tickets are drafted only from an approved document, and an issue is created only after a checkbox. Roadmap cards move only when someone drags them or chooses a column.</p></article>
     <article><p><strong>Provider adapters.</strong> Classification, GitHub, and inbound email each have a live path and a local path. The Northstar banner states which path this demo is on.</p></article>
   </div>
   <h3>What this demo does not claim</h3>

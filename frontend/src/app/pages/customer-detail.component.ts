@@ -10,7 +10,12 @@ import { errorText, label, when } from '../core/format';
   template: `
     <section class="page">
       <a routerLink="/customers">All customers</a>
-      @if (error) { <p class="notice">{{ error }}</p> }
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          <button class="btn" type="button" (click)="load()">Try again</button>
+        </div>
+      }
       @if (customer) {
         <header class="page-head">
           <div>
@@ -46,13 +51,18 @@ export class CustomerDetailComponent implements OnInit {
   error = '';
   label = label;
   when = when;
+  private id = '';
 
   constructor(private api: ApiService, private route: ActivatedRoute) {}
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id') || '';
-    this.api.customer(id).subscribe({
-      next: (customer) => this.customer = customer,
+    this.id = this.route.snapshot.paramMap.get('id') || '';
+    this.load();
+  }
+
+  load(): void {
+    this.api.customer(this.id).subscribe({
+      next: (customer) => { this.customer = customer; this.error = ''; },
       error: (err) => this.error = errorText(err)
     });
   }

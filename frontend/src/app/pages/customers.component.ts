@@ -17,10 +17,15 @@ import { errorText } from '../core/format';
           <p>A person is counted once even when they send several notes.</p>
         </div>
       </header>
-      <input [formControl]="query" placeholder="Search name, email, or organization" aria-label="Search customers" style="margin-bottom:12px">
-      @if (error) { <p class="notice">{{ error }}</p> }
+      <label class="field" style="margin-bottom:12px"><span>Search customers</span><input [formControl]="query" placeholder="Search name, email, or organization" aria-label="Search customers"></label>
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          <button class="btn" type="button" (click)="load(query.value)">Try again</button>
+        </div>
+      }
       <div class="card table-wrap">
-        @if (!customers.length) { <p class="empty">No customers match.</p> }
+        @if (loaded && !error && !customers.length) { <p class="empty">No customers match.</p> }
         <table>
           <thead><tr><th>Customer</th><th>Organization</th><th>Feedback</th><th>Open tickets</th></tr></thead>
           <tbody>
@@ -40,6 +45,7 @@ import { errorText } from '../core/format';
 })
 export class CustomersComponent implements OnInit {
   customers: CustomerCard[] = [];
+  loaded = false;
   error = '';
   query = new FormControl('', { nonNullable: true });
 
@@ -52,8 +58,8 @@ export class CustomersComponent implements OnInit {
 
   load(q: string): void {
     this.api.customers(q).subscribe({
-      next: (customers) => this.customers = customers,
-      error: (err) => this.error = errorText(err)
+      next: (customers) => { this.customers = customers; this.error = ''; this.loaded = true; },
+      error: (err) => { this.error = errorText(err); this.loaded = true; }
     });
   }
 }

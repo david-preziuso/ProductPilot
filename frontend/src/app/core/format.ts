@@ -9,9 +9,20 @@ export function label(value: string | null | undefined): string {
 }
 
 export function errorText(error: unknown): string {
-  const body = (error as { error?: { message?: string } } | null)?.error;
-  if (body?.message) return body.message;
+  const http = error as { status?: number; error?: { message?: string } } | null;
+  if (http?.error?.message) return http.error.message;
+  if (http?.status === 0) return 'The network request did not complete. Check the connection and try again.';
+  if (http?.status === 401) return 'Sign in again to continue.';
+  if (http?.status === 403) return 'You do not have permission to do that.';
+  if (http?.status === 404) return 'That record could not be found.';
+  if (http?.status === 429) return 'Too many requests. Wait a moment and try again.';
   return 'The request failed. Try again.';
+}
+
+export function actionError(error: unknown, failure: string): string {
+  const message = errorText(error);
+  if (message !== 'The request failed. Try again.') return message;
+  return failure;
 }
 
 export function when(value: string | null | undefined): string {

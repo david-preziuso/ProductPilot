@@ -3,7 +3,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { FeedbackItem, TicketCard } from '../core/models';
-import { errorText, label, when } from '../core/format';
+import { actionError, errorText, label, when } from '../core/format';
 
 @Component({
   selector: 'app-inbox',
@@ -15,13 +15,19 @@ import { errorText, label, when } from '../core/format';
           <h1>Inbox</h1>
           <p>Feedback and support for this workspace. Counts come from stored records.</p>
         </div>
-        <button class="btn" type="button" (click)="showForm = !showForm">Add feedback</button>
+        <button class="btn" type="button" [class.primary]="!showForm" (click)="showForm = !showForm">Add feedback</button>
       </header>
       <div class="actions" style="margin-bottom:14px">
-        <button class="btn" type="button" [class.primary]="tab === 'feedback'" (click)="tab = 'feedback'">Feedback</button>
-        <button class="btn" type="button" [class.primary]="tab === 'tickets'" (click)="tab = 'tickets'">Support tickets</button>
+        <button class="btn" type="button" [attr.aria-pressed]="tab === 'feedback'" (click)="tab = 'feedback'">Feedback</button>
+        <button class="btn" type="button" [attr.aria-pressed]="tab === 'tickets'" (click)="tab = 'tickets'">Support tickets</button>
       </div>
-      @if (error) { <p class="notice">{{ error }}</p> }
+      @if (error) {
+        <div class="notice" role="alert">
+          <span>{{ error }}</span>
+          @if (loadFailed) { <button class="btn" type="button" (click)="load()">Try again</button> }
+        </div>
+      }
+      @if (message) { <p class="ok" role="status">{{ message }}</p> }
       @if (showForm) {
         <form class="card form-grid" [formGroup]="create" (ngSubmit)="add()" style="margin-bottom:14px">
           <label class="field"><span>Customer name</span><input formControlName="customerName"></label>
@@ -46,11 +52,11 @@ import { errorText, label, when } from '../core/format';
       }
       @if (tab === 'feedback') {
         <form class="filters" [formGroup]="filters" (ngSubmit)="load()">
-          <input formControlName="q" placeholder="Search title or customer" aria-label="Search">
-          <select formControlName="status" aria-label="Status"><option value="">Any status</option>@for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }</select>
-          <select formControlName="category" aria-label="Category"><option value="">Any category</option>@for (s of categories; track s) { <option [value]="s">{{ label(s) }}</option> }</select>
-          <select formControlName="priority" aria-label="Priority"><option value="">Any priority</option>@for (s of priorities; track s) { <option [value]="s">{{ label(s) }}</option> }</select>
-          <select formControlName="source" aria-label="Source"><option value="">Any source</option><option value="WIDGET">Widget</option><option value="EMAIL">Email</option><option value="MANUAL">Manual</option></select>
+          <label class="field"><span>Search</span><input formControlName="q" placeholder="Search title or customer" aria-label="Search"></label>
+          <label class="field"><span>Status</span><select formControlName="status" aria-label="Status"><option value="">Any status</option>@for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }</select></label>
+          <label class="field"><span>Category</span><select formControlName="category" aria-label="Category"><option value="">Any category</option>@for (s of categories; track s) { <option [value]="s">{{ label(s) }}</option> }</select></label>
+          <label class="field"><span>Priority</span><select formControlName="priority" aria-label="Priority"><option value="">Any priority</option>@for (s of priorities; track s) { <option [value]="s">{{ label(s) }}</option> }</select></label>
+          <label class="field"><span>Source</span><select formControlName="source" aria-label="Source"><option value="">Any source</option><option value="WIDGET">Widget</option><option value="EMAIL">Email</option><option value="MANUAL">Manual</option></select></label>
           <button class="btn" type="submit">Filter</button>
         </form>
         <div class="card table-wrap">
@@ -83,7 +89,7 @@ import { errorText, label, when } from '../core/format';
         </div>
       } @else {
         <div class="card table-wrap">
-          @if (!tickets.length) { <p class="empty">No support tickets yet. Resolve a customer question here without changing the product status of the underlying feedback.</p> }
+          @if (ticketsLoaded && !tickets.length) { <p class="empty">No support tickets yet. Resolve a customer question here without changing the product status of the underlying feedback.</p> }
           <table>
             <thead><tr><th>Subject</th><th>Customer</th><th>Status</th><th>Priority</th><th>Opened</th></tr></thead>
             <tbody>
@@ -110,9 +116,12 @@ export class InboxComponent implements OnInit {
   total = 0;
   page = 0;
   loading = true;
+  loadFailed = false;
+  ticketsLoaded = false;
   busy = false;
   showForm = false;
   error = '';
+  message = '';
   label = label;
   when = when;
   statuses = ['NEW', 'TRIAGED', 'IN_PROGRESS', 'WAITING_ON_CUSTOMER', 'RESOLVED', 'CLOSED'];
@@ -132,15 +141,19 @@ export class InboxComponent implements OnInit {
   ngOnInit(): void {
     this.load();
     this.api.areas().subscribe({ next: (areas) => this.areas = areas });
-    this.api.supportTickets().subscribe({ next: (tickets) => this.tickets = tickets, error: (err) => this.error = errorText(err) });
+    this.api.supportTickets().subscribe({
+      next: (tickets) => { this.tickets = tickets; this.ticketsLoaded = true; },
+      error: (err) => { this.error = errorText(err); this.ticketsLoaded = true; }
+    });
   }
 
   load(): void {
     this.loading = true;
+    this.loadFailed = false;
     const value = this.filters.getRawValue();
     this.api.feedback({ ...value, page: String(this.page), size: '25', sort: 'createdAt,desc' }).subscribe({
       next: (page) => { this.items = page.items; this.total = page.total; this.loading = false; },
-      error: (err) => { this.error = errorText(err); this.loading = false; }
+      error: (err) => { this.error = errorText(err); this.loadFailed = true; this.loading = false; }
     });
   }
 
@@ -152,8 +165,8 @@ export class InboxComponent implements OnInit {
       customerName: value.customerName, customerEmail: value.customerEmail, organization: value.organization,
       productArea, title: value.title, body: value.body, source: value.source, submitterType: value.submitterType
     }).subscribe({
-      next: () => { this.busy = false; this.showForm = false; this.page = 0; this.load(); },
-      error: (err) => { this.error = errorText(err); this.busy = false; }
+      next: () => { this.busy = false; this.showForm = false; this.page = 0; this.error = ''; this.message = 'Feedback saved.'; this.load(); },
+      error: (err) => { this.error = actionError(err, 'The feedback could not be saved. Try again.'); this.message = ''; this.busy = false; }
     });
   }
 

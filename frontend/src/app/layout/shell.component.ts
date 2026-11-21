@@ -7,17 +7,23 @@ import { AuthService } from '../core/auth.service';
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <div class="shell">
+      <a class="skip" href="#content">Skip to content</a>
       <aside class="sidebar">
         <div class="brand">
-          <div class="mark">P</div>
+          <div class="mark" aria-hidden="true">P</div>
           <div>
             <strong>ProductPilot</strong>
-            <span>{{ workspaceName }}</span>
+            <span [attr.title]="workspaceName">{{ workspaceName }}</span>
           </div>
         </div>
         <nav class="nav" aria-label="Primary">
-          @for (item of nav; track item.path) {
-            <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }">{{ item.label }}</a>
+          @for (group of navGroups; track group.id) {
+            <div class="nav-group" role="group" [attr.aria-labelledby]="group.id">
+              <p class="nav-label" [id]="group.id">{{ group.label }}</p>
+              @for (item of group.items; track item.path) {
+                <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.exact }">{{ item.label }}</a>
+              }
+            </div>
           }
         </nav>
         <footer>
@@ -25,7 +31,7 @@ import { AuthService } from '../core/auth.service';
           <button type="button" (click)="logout()">Sign out</button>
         </footer>
       </aside>
-      <div class="main">
+      <main id="content" class="main" tabindex="-1">
         @if (workspace) {
           <div class="banner">
             @if (workspace.demo) { Northstar is a synthetic demo workspace. }
@@ -35,20 +41,44 @@ import { AuthService } from '../core/auth.service';
           </div>
         }
         <router-outlet />
-      </div>
+      </main>
     </div>
   `
 })
 export class ShellComponent {
-  nav = [
-    { path: '/dashboard', label: 'Dashboard', exact: true },
-    { path: '/inbox', label: 'Inbox', exact: false },
-    { path: '/customers', label: 'Customers', exact: false },
-    { path: '/insights', label: 'Insights', exact: false },
-    { path: '/opportunities', label: 'Opportunities', exact: false },
-    { path: '/roadmap', label: 'Roadmap', exact: false },
-    { path: '/ai', label: 'AI Workspace', exact: false },
-    { path: '/settings', label: 'Settings', exact: false }
+  navGroups = [
+    {
+      id: 'nav-collect',
+      label: 'Collect',
+      items: [
+        { path: '/inbox', label: 'Inbox', exact: false },
+        { path: '/customers', label: 'Customers', exact: false }
+      ]
+    },
+    {
+      id: 'nav-understand',
+      label: 'Understand',
+      items: [
+        { path: '/dashboard', label: 'Dashboard', exact: true },
+        { path: '/insights', label: 'Insights', exact: false },
+        { path: '/ai', label: 'AI Workspace', exact: false }
+      ]
+    },
+    {
+      id: 'nav-execute',
+      label: 'Execute',
+      items: [
+        { path: '/opportunities', label: 'Opportunities', exact: false },
+        { path: '/roadmap', label: 'Roadmap', exact: false }
+      ]
+    },
+    {
+      id: 'nav-workspace',
+      label: 'Workspace',
+      items: [
+        { path: '/settings', label: 'Settings', exact: false }
+      ]
+    }
   ];
 
   constructor(public auth: AuthService, private router: Router) {}
