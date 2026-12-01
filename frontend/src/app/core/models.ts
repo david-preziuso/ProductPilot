@@ -292,3 +292,18 @@ export interface Weights {
   impact: number;
   effort: number;
 }
+
+export interface McpToken {
+  id: string;
+  name: string;
+  preview: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  active: boolean;
+}
+
+export interface CreatedMcpToken {
+  token: McpToken;
+  secret: string;
+}

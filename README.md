@@ -95,6 +95,42 @@ Set the variables in `.env.example` only when you want a real provider:
 
 Settings prints the snippet for the signed-in workspace. The script does not contain private credentials. Submissions are rate limited, size limited, validated, and checked against the project's allowed domains when the browser sends an `Origin`.
 
+## Connect an AI assistant (MCP)
+
+ProductPilot runs a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`, so Claude or any MCP client can read a workspace and answer questions like *"What are customers most frustrated about this month? Quote them."* from real data.
+
+**1. Create a token.** In **Settings → Connect an AI assistant (MCP)**, name a token and copy it. It is shown once.
+
+**2. Connect a client.** For Claude Code:
+
+```bash
+claude mcp add --transport http productpilot http://localhost:8088/mcp \
+  --header "Authorization: Bearer ppmcp_..."
+```
+
+Any other MCP client needs the same two things: the URL `http://localhost:8088/mcp` (or `http://localhost:4200/mcp` through the frontend) and the header `Authorization: Bearer <token>`. To try the tools by hand, run `npx @modelcontextprotocol/inspector`, choose **Streamable HTTP**, and add the header.
+
+**Tools** (all read-only):
+
+| Tool | What it returns |
+|---|---|
+| `search_feedback` | Feedback matching a keyword and optional category, status, priority, or product area |
+| `get_feedback` | One feedback item with its AI analysis, similar feedback, and linked tickets |
+| `get_insights` | Totals, top complaints and requests, themes, and weekly trend for a date range |
+| `list_opportunities` | Opportunities ranked by priority score |
+| `get_opportunity` | Score inputs, the score explanation, and the feedback linked as evidence |
+| `get_prd` | The latest PRD for an opportunity, including its evidence quotes |
+
+**Prompts:** `weekly_feedback_digest` and `opportunity_brief` give an assistant step-by-step instructions that use the tools above.
+
+**Safety design:**
+
+- **One workspace per token.** The workspace comes from the token, never from tool arguments, and every call still passes the normal workspace-membership check. Removing someone from a workspace cuts off their tokens too.
+- **Separate credentials.** The `/mcp` endpoint accepts only MCP tokens, never a normal app login, and MCP tokens don't work on the REST API. Tokens are stored as SHA-256 hashes, shown once, and revocable.
+- **Untrusted text.** Customer-written text is passed through the same `UntrustedText` fencing used for model input, and every result reminds the model that it is data, not instructions.
+- **Less data out.** Email addresses are removed from every result. Results are size-capped (`MCP_MAX_RESULT_CHARS`), each token is rate-limited (`MCP_RATE_LIMIT_PER_MINUTE`), and every tool call is written to the audit log.
+- **No writes.** There are no write tools. Anything that changes data stays behind the app's own approval steps.
+
 ## Further reading
 
 - [Architecture](docs/architecture.md)

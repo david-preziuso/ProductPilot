@@ -8,6 +8,7 @@ public class AppProperties {
     private final OpenAi openai = new OpenAi();
     private final Github github = new Github();
     private final Email email = new Email();
+    private final Mcp mcp = new Mcp();
     private String corsOrigins = "http://localhost:4200";
     private String publicBaseUrl = "http://localhost:8088";
     private int publicRateLimitPerMinute = 30;
@@ -17,6 +18,7 @@ public class AppProperties {
     public OpenAi getOpenai() { return openai; }
     public Github getGithub() { return github; }
     public Email getEmail() { return email; }
+    public Mcp getMcp() { return mcp; }
     public String getCorsOrigins() { return corsOrigins; }
     public void setCorsOrigins(String corsOrigins) { this.corsOrigins = corsOrigins; }
     public String getPublicBaseUrl() { return publicBaseUrl; }
@@ -76,5 +78,14 @@ public class AppProperties {
         private String webhookSecret = "dev-email-webhook-secret";
         public String getWebhookSecret() { return webhookSecret; }
         public void setWebhookSecret(String webhookSecret) { this.webhookSecret = webhookSecret; }
+    }
+
+    public static class Mcp {
+        private int rateLimitPerMinute = 60;
+        private int maxResultChars = 40_000;
+        public int getRateLimitPerMinute() { return rateLimitPerMinute; }
+        public void setRateLimitPerMinute(int rateLimitPerMinute) { this.rateLimitPerMinute = rateLimitPerMinute; }
+        public int getMaxResultChars() { return maxResultChars; }
+        public void setMaxResultChars(int maxResultChars) { this.maxResultChars = maxResultChars; }
     }
 }

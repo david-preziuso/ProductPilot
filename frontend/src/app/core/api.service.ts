@@ -2,8 +2,8 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { AuthService } from './auth.service';
 import {
-  ChatAnswer, CustomerCard, CustomerDetail, FeedbackDetail, FeedbackItem, GeneratedTicket, Insights,
-  Member, OpportunityCard, OpportunityDetail, Page, Prd, ProjectView, RoadmapCard, Session, ThemeCard,
+  ChatAnswer, CreatedMcpToken, CustomerCard, CustomerDetail, FeedbackDetail, FeedbackItem, GeneratedTicket, Insights,
+  McpToken, Member, OpportunityCard, OpportunityDetail, Page, Prd, ProjectView, RoadmapCard, Session, ThemeCard,
   TicketCard, TicketDetail, Weights
 } from './models';
 
@@ -25,6 +25,9 @@ export class ApiService {
   project() { return this.http.get<ProjectView>(this.path('/project')); }
   updateProject(body: Partial<ProjectView>) { return this.http.patch<ProjectView>(this.path('/project'), body); }
   weights() { return this.http.get<Weights>(this.path('/priority-weights')); }
+  mcpTokens() { return this.http.get<McpToken[]>(this.path('/mcp-tokens')); }
+  createMcpToken(name: string) { return this.http.post<CreatedMcpToken>(this.path('/mcp-tokens'), { name }); }
+  revokeMcpToken(id: string) { return this.http.delete<McpToken>(this.path(`/mcp-tokens/${id}`)); }
   saveWeights(body: Weights) { return this.http.put<Weights>(this.path('/priority-weights'), body); }
 
   feedback(params: Record<string, string>) {
