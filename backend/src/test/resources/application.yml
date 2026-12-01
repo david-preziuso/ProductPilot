@@ -6,6 +6,21 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+  # This file replaces the main application.yml in tests, so the MCP server settings are repeated here.
+  ai:
+    mcp:
+      server:
+        name: productpilot
+        version: test
+        type: SYNC
+        protocol: STREAMABLE
+        capabilities:
+          tool: true
+          prompt: true
+          resource: false
+          completion: false
+        streamable-http:
+          mcp-endpoint: /mcp
 
 app:
   demo-seed: false
