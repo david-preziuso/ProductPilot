@@ -26,7 +26,7 @@ export class ApiService {
   updateProject(body: Partial<ProjectView>) { return this.http.patch<ProjectView>(this.path('/project'), body); }
   weights() { return this.http.get<Weights>(this.path('/priority-weights')); }
   mcpTokens() { return this.http.get<McpToken[]>(this.path('/mcp-tokens')); }
-  createMcpToken(name: string) { return this.http.post<CreatedMcpToken>(this.path('/mcp-tokens'), { name }); }
+  createMcpToken(name: string, scope: 'READ' | 'DRAFT') { return this.http.post<CreatedMcpToken>(this.path('/mcp-tokens'), { name, scope }); }
   revokeMcpToken(id: string) { return this.http.delete<McpToken>(this.path(`/mcp-tokens/${id}`)); }
   saveWeights(body: Weights) { return this.http.put<Weights>(this.path('/priority-weights'), body); }
 

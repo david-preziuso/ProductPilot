@@ -30,7 +30,7 @@ public class McpTokenController {
     @ResponseStatus(HttpStatus.CREATED)
     public McpTokenService.CreatedToken create(@PathVariable UUID workspaceId,
                                                @RequestBody McpTokenService.CreateRequest request) {
-        return tokens.create(workspaceId, request.name());
+        return tokens.create(workspaceId, request.name(), request.scope());
     }
 
     @DeleteMapping("/api/workspaces/{workspaceId}/mcp-tokens/{tokenId}")

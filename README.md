@@ -108,7 +108,7 @@ Settings prints the snippet for the signed-in workspace. The script does not con
 
 ProductPilot runs a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`, so Claude or any MCP client can read a workspace and answer questions like *"What are customers most frustrated about this month? Quote them."* from real data.
 
-**1. Create a token.** In **Settings → Connect an AI assistant (MCP)**, name a token and copy it. It is shown once.
+**1. Create a token.** In **Settings → Connect an AI assistant (MCP)**, name a token, choose **Read only** or **Read + create drafts**, and copy it. It is shown once.
 
 **2. Connect a client.** For Claude Code:
 
@@ -119,7 +119,7 @@ claude mcp add --transport http productpilot http://localhost:8088/mcp \
 
 Any other MCP client needs the same two things: the URL `http://localhost:8088/mcp` (or `http://localhost:4200/mcp` through the frontend) and the header `Authorization: Bearer <token>`. To try the tools by hand, run `npx @modelcontextprotocol/inspector`, choose **Streamable HTTP**, and add the header.
 
-**Tools** (all read-only):
+**Read tools** (any token):
 
 | Tool | What it returns |
 |---|---|
@@ -130,6 +130,14 @@ Any other MCP client needs the same two things: the URL `http://localhost:8088/m
 | `get_opportunity` | Score inputs, the score explanation, and the feedback linked as evidence |
 | `get_prd` | The latest PRD for an opportunity, including its evidence quotes |
 
+**Draft tools** (tokens with draft access only). These create things a person still has to review and approve in ProductPilot:
+
+| Tool | What it does |
+|---|---|
+| `propose_opportunity` | Creates an opportunity in *Under consideration*, linked to feedback ids from this workspace. Suggested score inputs are recorded in the description but not applied. |
+| `draft_prd` | Creates a DRAFT PRD from an opportunity's evidence, or returns the existing one |
+| `update_prd_draft` | Rewrites narrative sections of a PRD that is still a DRAFT. Customer evidence can't be changed, approved PRDs are refused, and the status stays DRAFT. |
+
 **Prompts:** `weekly_feedback_digest` and `opportunity_brief` give an assistant step-by-step instructions that use the tools above.
 
 **Safety design:**
@@ -138,7 +146,7 @@ Any other MCP client needs the same two things: the URL `http://localhost:8088/m
 - **Separate credentials.** The `/mcp` endpoint accepts only MCP tokens, never a normal app login, and MCP tokens don't work on the REST API. Tokens are stored as SHA-256 hashes, shown once, and revocable.
 - **Untrusted text.** Customer-written text is passed through the same `UntrustedText` fencing used for model input, and every result reminds the model that it is data, not instructions.
 - **Less data out.** Email addresses are removed from every result. Results are size-capped (`MCP_MAX_RESULT_CHARS`), each token is rate-limited (`MCP_RATE_LIMIT_PER_MINUTE`), and every tool call is written to the audit log.
-- **No writes.** There are no write tools. Anything that changes data stays behind the app's own approval steps.
+- **Drafts only.** The most a token can do is create drafts. No tool can approve, publish, change scores, or delete anything; those stay behind the app's own approval steps.
 
 ## Further reading
 

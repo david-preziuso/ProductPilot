@@ -48,7 +48,7 @@ public class McpTokenService {
     }
 
     @Transactional
-    public CreatedToken create(UUID workspaceId, String name) {
+    public CreatedToken create(UUID workspaceId, String name, String scope) {
         access.requireMember(workspaceId);
         UserPrincipal user = access.current();
         String label = name == null ? "" : name.trim();
@@ -62,6 +62,13 @@ public class McpTokenService {
             throw ApiException.badRequest("too_many_tokens", "Revoke an existing token before creating another.");
         }
 
+        McpScope tokenScope;
+        try {
+            tokenScope = scope == null || scope.isBlank() ? McpScope.READ : McpScope.valueOf(scope.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("invalid_scope", "Scope must be READ or DRAFT.");
+        }
+
         byte[] secret = new byte[32];
         random.nextBytes(secret);
         String raw = TOKEN_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
@@ -72,9 +79,11 @@ public class McpTokenService {
         token.name = label;
         token.tokenHash = hash(raw);
         token.tokenPrefix = raw.substring(0, 12);
+        token.scope = tokenScope.name();
         tokens.save(token);
 
-        audit.record(workspaceId, user.id(), "mcp.token_created", "mcp_token", token.id, Map.of("name", label));
+        audit.record(workspaceId, user.id(), "mcp.token_created", "mcp_token", token.id,
+                Map.of("name", label, "scope", tokenScope.name()));
         return new CreatedToken(view(token), raw);
     }
 
@@ -116,7 +125,7 @@ public class McpTokenService {
                     if (token.lastUsedAt == null || token.lastUsedAt.isBefore(now.minus(LAST_USED_RESOLUTION))) {
                         token.lastUsedAt = now;
                     }
-                    return new McpAuth(token.id, token.userId, token.workspaceId);
+                    return new McpAuth(token.id, token.userId, token.workspaceId, scopeOf(token));
                 });
     }
 
@@ -129,14 +138,18 @@ public class McpTokenService {
         }
     }
 
+    private static McpScope scopeOf(McpAccessToken token) {
+        return McpScope.DRAFT.name().equals(token.scope) ? McpScope.DRAFT : McpScope.READ;
+    }
+
     private static TokenView view(McpAccessToken token) {
-        return new TokenView(token.id, token.name, token.tokenPrefix + "…", token.createdAt.toString(),
+        return new TokenView(token.id, token.name, token.tokenPrefix + "…", scopeOf(token).name(), token.createdAt.toString(),
                 token.lastUsedAt == null ? null : token.lastUsedAt.toString(),
                 token.revokedAt == null ? null : token.revokedAt.toString(), token.active());
     }
 
-    public record CreateRequest(String name) {}
-    public record TokenView(UUID id, String name, String preview, String createdAt, String lastUsedAt,
+    public record CreateRequest(String name, String scope) {}
+    public record TokenView(UUID id, String name, String preview, String scope, String createdAt, String lastUsedAt,
                             String revokedAt, boolean active) {}
     /** The only response that ever contains the raw token. */
     public record CreatedToken(TokenView token, String secret) {}
