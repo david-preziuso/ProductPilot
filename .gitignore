@@ -12,3 +12,6 @@ coverage/
 frontend/.angular/
 backend/target/
 agent-transcripts/
+
+# Local run notes from the Claude Code /ship flow
+.productpilot/
