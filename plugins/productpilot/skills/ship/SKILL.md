@@ -16,7 +16,7 @@ Subagents can't start other subagents, so you run every step from here. Everythi
 
 **4. Validate.** Delegate to the `qa` agent with the requirements and the implementation report. Save its report as `qa-report.md`.
 
-**5. Fix loop.** If QA says FAIL, send the defects, the branch, and the worktree path back to `dev` ("fix these defects on the existing branch"), then run `qa` again. Do this at most twice. If it still fails, stop and go to step 6 with the failing report; label the pull request as needing help.
+**5. Fix loop.** If QA says FAIL, send the defects, the branch, and the worktree path from `implementation.md` back to `dev` ("retry: fix these defects on branch <branch> in worktree <path>; work in that worktree, don't create a new branch"), then run `qa` again. The worktree path stays the same across retries. Do this at most twice. If it still fails, stop and go to step 6 with the failing report; label the pull request as needing help.
 
 **6. Draft pull request.** In the worktree:
 - `git push -u origin <branch>` (the plugin blocks pushes to main, force pushes, and merges).
