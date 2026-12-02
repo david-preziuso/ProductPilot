@@ -489,6 +489,14 @@ public final class Entities {
         public Integer githubIssueNumber;
         @Column(name = "github_issue_url", length = 500)
         public String githubIssueUrl;
+        /** GITHUB or JIRA once published. */
+        @Column(name = "issue_tracker", length = 16)
+        public String issueTracker;
+        /** e.g. "#42" for GitHub or "ENG-42" for Jira. */
+        @Column(name = "external_issue_key", length = 64)
+        public String externalIssueKey;
+        @Column(name = "external_issue_url", length = 500)
+        public String externalIssueUrl;
         @Column(name = "demo_issue", nullable = false)
         public boolean demoIssue;
         @Column(name = "approved_by")

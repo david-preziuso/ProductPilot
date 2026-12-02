@@ -83,7 +83,11 @@ import { actionError, errorText, joined, label, lines, when } from '../core/form
                 <label class="field"><span>Acceptance criteria</span><textarea [(ngModel)]="ticket.acceptanceCriteria"></textarea></label>
                 <label class="field"><span>Test cases</span><textarea [(ngModel)]="ticket.testCases"></textarea></label>
                 <p class="muted">{{ label(ticket.status) }} @if (ticket.demoIssue) { · simulated issue }</p>
-                @if (ticket.githubIssueUrl) { <a [href]="ticket.githubIssueUrl" target="_blank" rel="noreferrer">{{ ticket.githubIssueUrl }}</a> }
+                @if (ticket.externalIssueUrl || ticket.githubIssueUrl) {
+                  <a [href]="ticket.externalIssueUrl || ticket.githubIssueUrl" target="_blank" rel="noreferrer">
+                    {{ ticket.issueTracker === 'JIRA' ? 'Jira' : 'GitHub' }} {{ ticket.externalIssueKey || ticket.githubIssueUrl }}
+                  </a>
+                }
                 <div class="actions">
                   <button class="btn" type="button" (click)="saveTicket(ticket)" [disabled]="busy">Save ticket</button>
                   @if (ticket.status !== 'PUBLISHED') {
