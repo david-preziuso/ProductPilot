@@ -1,13 +1,14 @@
 import { Component, OnInit } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
-import { Member, ProjectView, Weights } from '../core/models';
+import { McpToken, Member, ProjectView, Weights } from '../core/models';
 import { actionError, errorText } from '../core/format';
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe],
   template: `
     <section class="page">
       <header class="page-head">
@@ -48,6 +49,48 @@ import { actionError, errorText } from '../core/format';
           </form>
           <p class="muted">The person must already have a ProductPilot account.</p>
         </article>
+        <article class="card stack mcp">
+          <h2>Connect an AI assistant (MCP)</h2>
+          <p class="muted">
+            Let Claude or another MCP client read this workspace: feedback, insights, opportunities and PRDs.
+            Tokens are read-only, cover only this workspace, and never include customer email addresses.
+          </p>
+          <form [formGroup]="mcpForm" (ngSubmit)="createMcpToken()" class="row">
+            <input formControlName="name" maxlength="80" placeholder="e.g. Claude Code on my laptop" aria-label="Token name">
+            <button class="btn" type="submit" [disabled]="busy || !mcpForm.valid">Create token</button>
+          </form>
+          @if (newSecret) {
+            <div class="secret stack" role="status">
+              <strong>Copy this token now. It won't be shown again.</strong>
+              <div class="row">
+                <code class="token">{{ newSecret }}</code>
+                <button class="btn" type="button" (click)="copy(newSecret)">Copy</button>
+              </div>
+              <p class="muted">Connect Claude Code:</p>
+              <pre>{{ claudeCodeCommand }}</pre>
+              <p class="muted">Any other MCP client: server URL {{ mcpUrl }} with header Authorization: Bearer &lt;token&gt;.</p>
+              <button class="btn" type="button" (click)="newSecret = ''">Done</button>
+            </div>
+          }
+          @for (token of mcpTokens; track token.id) {
+            <div class="row token-row">
+              <span>
+                <strong>{{ token.name }}</strong> · <code>{{ token.preview }}</code><br>
+                <span class="muted">
+                  Created {{ token.createdAt | date: 'mediumDate' }} ·
+                  @if (!token.active) { Revoked }
+                  @else if (token.lastUsedAt) { Last used {{ token.lastUsedAt | date: 'medium' }} }
+                  @else { Never used }
+                </span>
+              </span>
+              @if (token.active) {
+                <button class="btn" type="button" (click)="revokeMcpToken(token)" [disabled]="busy">Revoke</button>
+              }
+            </div>
+          } @empty {
+            <p class="muted">No tokens yet.</p>
+          }
+        </article>
         <article class="card stack">
           <h2>GitHub issues</h2>
           <p>{{ githubMessage }}</p>
@@ -72,7 +115,12 @@ import { actionError, errorText } from '../core/format';
       </div>
     </section>
   `,
-  styles: [`pre { white-space: pre-wrap; background: var(--inset); padding: 12px; border-radius: 12px; }`]
+  styles: [`
+    pre { white-space: pre-wrap; background: var(--inset); padding: 12px; border-radius: 12px; }
+    .mcp .secret { border: 1px solid var(--line, #d9d3c7); border-radius: 12px; padding: 12px; }
+    .mcp .token { overflow-wrap: anywhere; background: var(--inset); padding: 6px 8px; border-radius: 8px; flex: 1; }
+    .mcp .token-row { justify-content: space-between; align-items: center; gap: 12px; }
+  `]
 })
 export class SettingsComponent implements OnInit {
   members: Member[] = [];
@@ -90,12 +138,21 @@ export class SettingsComponent implements OnInit {
   member;
   github;
   email;
+  mcpForm;
+  mcpTokens: McpToken[] = [];
+  newSecret = '';
+  readonly mcpUrl = `${window.location.origin}/mcp`;
+
+  get claudeCodeCommand(): string {
+    return `claude mcp add --transport http productpilot ${this.mcpUrl} --header "Authorization: Bearer ${this.newSecret}"`;
+  }
 
   constructor(private api: ApiService, private fb: FormBuilder, private route: ActivatedRoute) {
     this.weights = this.fb.nonNullable.group({ customers: 25, frequency: 20, urgency: 20, alignment: 15, impact: 10, effort: 10 });
     this.projectForm = this.fb.nonNullable.group({ allowedDomains: '', accentColor: '#0e6b52' });
     this.member = this.fb.nonNullable.group({ email: ['', Validators.email], role: 'MEMBER' });
     this.github = this.fb.nonNullable.group({ repo: '' });
+    this.mcpForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(80)]] });
     this.email = this.fb.nonNullable.group({
       fromName: 'Maya Chen', fromEmail: 'maya@lumenhq.com', subject: 'Export is still one report at a time',
       externalMessageId: `sim-${Date.now()}`, threadId: '', body: 'Please add a way to download every monthly report at once. Doing them one by one takes the whole morning.'
@@ -108,6 +165,7 @@ export class SettingsComponent implements OnInit {
     if (flag === 'error') this.error = 'GitHub authorization did not complete.';
     this.api.weights().subscribe({ next: (weights) => this.weights.patchValue(weights) });
     this.api.members().subscribe({ next: (members) => this.members = members });
+    this.api.mcpTokens().subscribe({ next: (tokens) => this.mcpTokens = tokens });
     this.api.project().subscribe({
       next: (project) => {
         this.project = project;
@@ -152,6 +210,44 @@ export class SettingsComponent implements OnInit {
       next: (member) => { this.busy = false; this.members = [...this.members, member]; this.message = `${member.fullName} can access this workspace.`; },
       error: (err) => { this.busy = false; this.error = errorText(err); }
     });
+  }
+
+  createMcpToken(): void {
+    if (this.busy || !this.mcpForm.valid) return;
+    this.busy = true;
+    this.api.createMcpToken(this.mcpForm.getRawValue().name.trim()).subscribe({
+      next: (created) => {
+        this.busy = false;
+        this.error = '';
+        this.message = '';
+        this.newSecret = created.secret;
+        this.mcpTokens = [created.token, ...this.mcpTokens];
+        this.mcpForm.reset();
+      },
+      error: (err) => { this.busy = false; this.message = ''; this.error = actionError(err, 'The token could not be created. Try again.'); }
+    });
+  }
+
+  revokeMcpToken(token: McpToken): void {
+    if (this.busy) return;
+    if (!window.confirm(`Revoke "${token.name}"? Any assistant using it loses access immediately.`)) return;
+    this.busy = true;
+    this.api.revokeMcpToken(token.id).subscribe({
+      next: (revoked) => {
+        this.busy = false;
+        this.error = '';
+        this.message = `"${revoked.name}" was revoked.`;
+        this.mcpTokens = this.mcpTokens.map((item) => item.id === revoked.id ? revoked : item);
+      },
+      error: (err) => { this.busy = false; this.message = ''; this.error = actionError(err, 'The token could not be revoked. Try again.'); }
+    });
+  }
+
+  copy(value: string): void {
+    navigator.clipboard?.writeText(value).then(
+      () => this.message = 'Copied to clipboard.',
+      () => this.error = 'Copy failed. Select the token and copy it manually.'
+    );
   }
 
   saveRepo(): void {
