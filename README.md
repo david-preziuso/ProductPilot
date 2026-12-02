@@ -4,6 +4,19 @@ Turn customer feedback into the right features to build.
 
 ProductPilot is a workspace for an early-stage team: a public feedback widget, a shared inbox, support tickets, similarity suggestions, a scored opportunity list, a roadmap, an editable PRD, and an approval step before a GitHub issue is created.
 
+**[Read the case study →](https://david-preziuso.github.io/case-studies/productpilot/)**
+
+![Opportunities ranked by a transparent priority score](docs/screenshots/portfolio/06-opportunities.png)
+
+**Highlights**
+
+- **Customer quotes are evidence.** A supporting quote must appear in the original note, and quotes stay attached from the inbox through the PRD.
+- **AI suggests, people decide.** Similar feedback is grouped only after someone confirms it, and a GitHub issue is created only after explicit approval.
+- **A score you can audit.** Priority weights are editable, and a blank input is left out and the remaining weights renormalized instead of being counted as zero.
+- **Works without keys.** Without an OpenAI key, a deterministic classifier takes over and the UI labels its output as simulated.
+
+**Stack:** Angular · Java 21 / Spring Boot · PostgreSQL + pgvector · Flyway · OpenAI (optional) · GitHub API
+
 ## What runs without API keys
 
 With `OPENAI_API_KEY` and GitHub credentials empty, the app stays fully usable:
@@ -22,14 +35,9 @@ A demo banner stays visible in that workspace so simulated output is not mistake
 
 Requirements: Java 21, Maven 3.9, Node 20, and Docker.
 
-This machine's default `java` may not be 21. Point `JAVA_HOME` at a JDK 21 before Maven commands. On this computer that path is:
+Check that `mvn -version` reports Java 21. If it doesn't, point `JAVA_HOME` at a JDK 21 installation.
 
-```bash
-export JAVA_HOME=/usr/local/Cellar/openjdk@21/21.0.12/libexec/openjdk.jdk/Contents/Home
-export PATH="$JAVA_HOME/bin:$PATH"
-```
-
-Start PostgreSQL with pgvector. Host port 5433 avoids a local Postgres already bound to 5432.
+Start PostgreSQL with pgvector. It is published on host port 5433, so it won't clash with a local Postgres on 5432.
 
 ```bash
 docker compose up -d postgres
