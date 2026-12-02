@@ -70,3 +70,18 @@ jobs:
         run: npx ng build
       - name: Unit tests
         run: npx ng test --watch=false --browsers=ChromeHeadless
+
+  plugin:
+    name: Claude Code plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Manifests are valid JSON
+        run: |
+          for f in .claude-plugin/marketplace.json plugins/productpilot/.claude-plugin/plugin.json \
+                   plugins/productpilot/.mcp.json plugins/productpilot/hooks/hooks.json; do
+            jq empty "$f" && echo "ok $f"
+          done
+      - name: Git guard blocks merges and pushes to main
+        run: plugins/productpilot/scripts/test-guard.sh

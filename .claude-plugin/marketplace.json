@@ -1,0 +1,12 @@
+{
+  "name": "productpilot-tools",
+  "description": "Claude Code agents for working on ProductPilot. Everything runs on your own Claude plan; nothing calls a paid API.",
+  "owner": { "name": "David Preziuso" },
+  "plugins": [
+    {
+      "name": "productpilot",
+      "source": "./plugins/productpilot",
+      "description": "Planning agents that read ProductPilot over MCP, plus a /ship flow: business analyst, developer, and QA agents that turn an approved Jira ticket into a draft pull request."
+    }
+  ]
+}

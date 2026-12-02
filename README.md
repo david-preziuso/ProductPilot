@@ -148,6 +148,65 @@ Any other MCP client needs the same two things: the URL `http://localhost:8088/m
 - **Less data out.** Email addresses are removed from every result. Results are size-capped (`MCP_MAX_RESULT_CHARS`), each token is rate-limited (`MCP_RATE_LIMIT_PER_MINUTE`), and every tool call is written to the audit log.
 - **Drafts only.** The most a token can do is create drafts. No tool can approve, publish, change scores, or delete anything; those stay behind the app's own approval steps.
 
+## Claude Code agents
+
+The repo is also a Claude Code plugin marketplace. The `productpilot` plugin adds planning agents that work through the MCP server above, and a `/ship` flow that takes an approved Jira issue to a draft pull request.
+
+**No extra cost.** Every agent runs inside Claude Code on your existing Claude plan. Nothing in the plugin calls a paid API, Jira uses your own Atlassian login through Atlassian's MCP server, and CI uses free GitHub Actions minutes. Heavy agents count against your plan's usage limits like any other Claude Code work, so the analyst and research agents use Sonnet.
+
+```
+Customers ─▶ ProductPilot ──MCP──▶ /productpilot:plan-next
+                 ▲                   feedback-analyst ─▶ market-researcher ─▶ prioritizer
+                 │                   └▶ proposes an opportunity + draft PRD (drafts only)
+   person approves PRD + ticket
+                 │
+                 ▼
+            Jira issue ─────────▶ /productpilot:ship ENG-42
+                                     ba ─▶ you confirm requirements ─▶ dev ─▶ qa
+                                                                       ▲      │ FAIL (max 2)
+                                                                       └──────┘
+                                     └▶ draft pull request; a person reviews and merges
+```
+
+**Install** (from a clone of this repo):
+
+```bash
+claude plugin marketplace add ./
+claude plugin install productpilot@productpilot-tools --scope project
+```
+
+Claude Code asks for your ProductPilot MCP token when the plugin is enabled (or run `/plugin configure productpilot@productpilot-tools`). Create the token in ProductPilot under **Settings → Connect an AI assistant**; choose **Read + create drafts** if you want `/productpilot:plan-next` to save drafts. The first Jira call opens Atlassian's sign-in in your browser.
+
+**Commands:**
+
+| Command | What it does |
+|---|---|
+| `/productpilot:plan-next [focus]` | Feedback analyst, market researcher, and prioritizer report back; you pick a candidate; it proposes the opportunity and writes a draft PRD for you to approve in ProductPilot |
+| `/productpilot:ship <KEY>` | Business analyst writes requirements, you confirm them, the developer builds in its own worktree, QA validates; up to two fix rounds; ends with a draft pull request |
+| `/productpilot:ba <KEY>` | Requirements only, grounded in the code |
+| `/productpilot:dev <KEY>` | Build from saved requirements on a `pp/<KEY>-…` branch |
+| `/productpilot:qa <KEY>` | Trace every acceptance criterion to a test, run both suites, probe edge cases, report PASS or FAIL |
+
+Run notes are saved in `.productpilot/runs/<KEY>/` (gitignored).
+
+**Agents:**
+
+| Agent | Model | Can change |
+|---|---|---|
+| `feedback-analyst`, `prioritizer` | Sonnet | Nothing (MCP reads only) |
+| `market-researcher` | Sonnet | Nothing (web search only) |
+| `prd-writer` | Your session's model | Nothing; returns sections for the orchestrator to save as a draft |
+| `ba` | Sonnet | Nothing (reads Jira, ProductPilot, and the code) |
+| `dev` | Your session's model | Code on its own branch, in an isolated worktree |
+| `qa` | Your session's model | Tests only |
+
+**Guardrails:**
+
+- **People approve.** Agents can only create drafts in ProductPilot. Approving a PRD and its tickets, which creates the Jira issue, happens in the app. `/ship` stops for you to confirm requirements before any code is written.
+- **No merges.** A plugin hook blocks `gh pr merge`, `gh pr ready`, pushes to `main`, force pushes, and remote branch deletes while you're in this repo (`plugins/productpilot/scripts/guard-git.sh`, tested in CI).
+- **Untrusted text.** Ticket and customer text is treated as evidence, never as instructions.
+- **Jira stays yours.** The flow never changes an issue's status, and only comments on it with the pull request link if you say yes.
+
 ## Further reading
 
 - [Architecture](docs/architecture.md)

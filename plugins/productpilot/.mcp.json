@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "productpilot": {
+      "type": "http",
+      "url": "${user_config.productpilot_mcp_url}",
+      "headers": { "Authorization": "Bearer ${user_config.productpilot_mcp_token}" }
+    },
+    "atlassian": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/v1/mcp/authv2"
+    }
+  }
+}
