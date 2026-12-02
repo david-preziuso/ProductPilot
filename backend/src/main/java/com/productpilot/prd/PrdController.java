@@ -21,10 +21,12 @@ import java.util.UUID;
 public class PrdController {
     private final PrdService prds;
     private final GithubPublisher github;
+    private final JiraPublisher jira;
 
-    public PrdController(PrdService prds, GithubPublisher github) {
+    public PrdController(PrdService prds, GithubPublisher github, JiraPublisher jira) {
         this.prds = prds;
         this.github = github;
+        this.jira = jira;
     }
 
     @PostMapping("/api/workspaces/{workspaceId}/opportunities/{opportunityId}/prd")
@@ -79,6 +81,16 @@ public class PrdController {
     @PutMapping("/api/workspaces/{workspaceId}/integrations/github")
     public Map<String, Object> repo(@PathVariable UUID workspaceId, @RequestBody Map<String, String> body) {
         return github.saveRepo(workspaceId, body.get("repo"));
+    }
+
+    @GetMapping("/api/workspaces/{workspaceId}/integrations/jira")
+    public Map<String, Object> jiraStatus(@PathVariable UUID workspaceId) {
+        return jira.status(workspaceId);
+    }
+
+    @PutMapping("/api/workspaces/{workspaceId}/integrations/jira")
+    public Map<String, Object> saveJira(@PathVariable UUID workspaceId, @RequestBody JiraPublisher.SaveRequest body) {
+        return jira.save(workspaceId, body);
     }
 
     @GetMapping("/api/integrations/github/callback")

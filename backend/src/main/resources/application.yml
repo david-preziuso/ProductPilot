@@ -74,5 +74,11 @@ app:
     client-id: ${GITHUB_CLIENT_ID:}
     client-secret: ${GITHUB_CLIENT_SECRET:}
     redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8088/api/integrations/github/callback}
+  jira:
+    base-url: ${JIRA_BASE_URL:}
+    email: ${JIRA_EMAIL:}
+    api-token: ${JIRA_API_TOKEN:}
+    project-key: ${JIRA_PROJECT_KEY:}
+    issue-type: ${JIRA_ISSUE_TYPE:Task}
   email:
     webhook-secret: ${EMAIL_WEBHOOK_SECRET:dev-email-webhook-secret}

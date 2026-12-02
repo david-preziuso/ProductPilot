@@ -27,7 +27,7 @@ public final class Domain {
 
     public enum TicketDraftStatus { DRAFT, APPROVED, PUBLISHED }
 
-    public enum IntegrationProvider { GITHUB, EMAIL }
+    public enum IntegrationProvider { GITHUB, EMAIL, JIRA }
 
     public enum AiProvider { OPENAI, DEMO }
 

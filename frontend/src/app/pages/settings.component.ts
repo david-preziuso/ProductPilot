@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
-import { McpToken, Member, ProjectView, Weights } from '../core/models';
+import { JiraStatus, McpToken, Member, ProjectView, Weights } from '../core/models';
 import { actionError, errorText } from '../core/format';
 
 @Component({
@@ -91,6 +91,28 @@ import { actionError, errorText } from '../core/format';
             <p class="muted">No tokens yet.</p>
           }
         </article>
+        <form class="card stack" [formGroup]="jiraForm" (ngSubmit)="saveJira()">
+          <h2>Jira</h2>
+          <p class="muted">
+            Send approved tickets to your team's Jira board instead of GitHub. Uses an Atlassian API token, which works on
+            every Jira plan including Free. Tickets are only created after someone checks the approval box.
+          </p>
+          @if (jiraStatus) { <p>{{ jiraStatus.message }} <span class="muted">Mode: {{ jiraStatus.mode }}</span></p> }
+          <label class="row"><input type="checkbox" formControlName="enabled"> Send approved tickets to Jira</label>
+          <label class="field"><span>Jira site</span><input formControlName="baseUrl" placeholder="https://your-team.atlassian.net"></label>
+          <label class="field"><span>Atlassian account email</span><input formControlName="email" type="email"></label>
+          <label class="field">
+            <span>API token</span>
+            <input formControlName="apiToken" type="password" autocomplete="off"
+                   [placeholder]="jiraStatus?.hasApiToken ? 'Saved. Leave blank to keep it.' : 'Create one at id.atlassian.com'">
+          </label>
+          <div class="form-grid">
+            <label class="field"><span>Project key</span><input formControlName="projectKey" placeholder="ENG"></label>
+            <label class="field"><span>Issue type</span><input formControlName="issueType" placeholder="Task"></label>
+          </div>
+          <button class="btn" type="submit" [disabled]="busy">Save Jira settings</button>
+          <p class="muted">Only workspace owners can change this. The API token is never shown again after you save it.</p>
+        </form>
         <article class="card stack">
           <h2>GitHub issues</h2>
           <p>{{ githubMessage }}</p>
@@ -139,6 +161,8 @@ export class SettingsComponent implements OnInit {
   github;
   email;
   mcpForm;
+  jiraForm;
+  jiraStatus: JiraStatus | null = null;
   mcpTokens: McpToken[] = [];
   newSecret = '';
   readonly mcpUrl = `${window.location.origin}/mcp`;
@@ -152,6 +176,9 @@ export class SettingsComponent implements OnInit {
     this.projectForm = this.fb.nonNullable.group({ allowedDomains: '', accentColor: '#0e6b52' });
     this.member = this.fb.nonNullable.group({ email: ['', Validators.email], role: 'MEMBER' });
     this.github = this.fb.nonNullable.group({ repo: '' });
+    this.jiraForm = this.fb.nonNullable.group({
+      enabled: false, baseUrl: '', email: '', apiToken: '', projectKey: '', issueType: 'Task'
+    });
     this.mcpForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(80)]] });
     this.email = this.fb.nonNullable.group({
       fromName: 'Maya Chen', fromEmail: 'maya@lumenhq.com', subject: 'Export is still one report at a time',
@@ -166,6 +193,7 @@ export class SettingsComponent implements OnInit {
     this.api.weights().subscribe({ next: (weights) => this.weights.patchValue(weights) });
     this.api.members().subscribe({ next: (members) => this.members = members });
     this.api.mcpTokens().subscribe({ next: (tokens) => this.mcpTokens = tokens });
+    this.api.jira().subscribe({ next: (status) => this.applyJira(status) });
     this.api.project().subscribe({
       next: (project) => {
         this.project = project;
@@ -248,6 +276,28 @@ export class SettingsComponent implements OnInit {
       () => this.message = 'Copied to clipboard.',
       () => this.error = 'Copy failed. Select the token and copy it manually.'
     );
+  }
+
+  saveJira(): void {
+    if (this.busy) return;
+    this.busy = true;
+    this.api.saveJira(this.jiraForm.getRawValue()).subscribe({
+      next: (status) => {
+        this.busy = false;
+        this.error = '';
+        this.applyJira(status);
+        this.message = status.enabled ? 'Jira settings saved. Approved tickets will go to Jira.' : 'Jira settings saved. Approved tickets will go to GitHub.';
+      },
+      error: (err) => { this.busy = false; this.message = ''; this.error = actionError(err, 'The Jira settings could not be saved. Check the values and try again.'); }
+    });
+  }
+
+  private applyJira(status: JiraStatus): void {
+    this.jiraStatus = status;
+    this.jiraForm.patchValue({
+      enabled: status.enabled, baseUrl: status.baseUrl, email: status.email, apiToken: '',
+      projectKey: status.projectKey, issueType: status.issueType || 'Task'
+    });
   }
 
   saveRepo(): void {

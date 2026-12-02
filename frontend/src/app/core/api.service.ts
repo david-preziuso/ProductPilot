@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { AuthService } from './auth.service';
 import {
   ChatAnswer, CreatedMcpToken, CustomerCard, CustomerDetail, FeedbackDetail, FeedbackItem, GeneratedTicket, Insights,
-  McpToken, Member, OpportunityCard, OpportunityDetail, Page, Prd, ProjectView, RoadmapCard, Session, ThemeCard,
+  JiraSettings, JiraStatus, McpToken, Member, OpportunityCard, OpportunityDetail, Page, Prd, ProjectView, RoadmapCard, Session, ThemeCard,
   TicketCard, TicketDetail, Weights
 } from './models';
 
@@ -79,6 +79,8 @@ export class ApiService {
   github() { return this.http.get<{ mode: string; repo: string; oauthAvailable: boolean; message: string }>(this.path('/integrations/github')); }
   connectGithub() { return this.http.post<{ mode: string; authorizeUrl: string; message: string }>(this.path('/integrations/github/connect'), {}); }
   saveRepo(repo: string) { return this.http.put<Record<string, string>>(this.path('/integrations/github'), { repo }); }
+  jira() { return this.http.get<JiraStatus>(this.path('/integrations/jira')); }
+  saveJira(body: JiraSettings) { return this.http.put<JiraStatus>(this.path('/integrations/jira'), body); }
 
   supportTickets() { return this.http.get<TicketCard[]>(this.path('/tickets')); }
   ticket(id: string) { return this.http.get<TicketDetail>(this.path(`/tickets/${id}`)); }

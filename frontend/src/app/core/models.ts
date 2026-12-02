@@ -229,6 +229,9 @@ export interface GeneratedTicket {
   githubIssueNumber: number | null;
   githubIssueUrl: string | null;
   demoIssue: boolean;
+  issueTracker: 'GITHUB' | 'JIRA' | null;
+  externalIssueKey: string | null;
+  externalIssueUrl: string | null;
 }
 
 export interface TicketCard {
@@ -306,4 +309,24 @@ export interface McpToken {
 export interface CreatedMcpToken {
   token: McpToken;
   secret: string;
+}
+
+export interface JiraStatus {
+  mode: 'LIVE' | 'DEMO';
+  enabled: boolean;
+  baseUrl: string;
+  email: string;
+  projectKey: string;
+  issueType: string;
+  hasApiToken: boolean;
+  message: string;
+}
+
+export interface JiraSettings {
+  enabled: boolean;
+  baseUrl?: string;
+  email?: string;
+  apiToken?: string;
+  projectKey?: string;
+  issueType?: string;
 }

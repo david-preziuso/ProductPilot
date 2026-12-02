@@ -93,6 +93,7 @@ Set the variables in `.env.example` only when you want a real provider:
 
 - `OPENAI_API_KEY` switches classification and embeddings to OpenAI. Customer text is fenced as untrusted input. The conversational workspace still answers from retrieved records and says so.
 - `GITHUB_TOKEN` plus `GITHUB_REPO` (`owner/name`), or the OAuth client id and secret, creates a real issue only after a person checks the approval box on an approved PRD.
+- **Jira (free on every Jira Cloud plan):** in **Settings → Jira**, turn on *Send approved tickets to Jira* and enter your site (`https://<team>.atlassian.net`), account email, an [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens), the project key, and the issue type. Approved tickets then become Jira issues on that project's board instead of GitHub issues. The same values can come from `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`, and `JIRA_ISSUE_TYPE`. Without credentials, Jira mode returns simulated keys. Only `*.atlassian.net` addresses are accepted in Settings, and the token is never returned by the API.
 - `EMAIL_WEBHOOK_SECRET` verifies `X-ProductPilot-Signature` (HMAC-SHA256 of the raw body) on `POST /api/public/email/inbound`. DNS, a provider, and a verified webhook are still required before any real mailbox works. The Settings page simulator is the supported local path.
 
 ## Widget

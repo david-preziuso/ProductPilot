@@ -7,6 +7,7 @@ public class AppProperties {
     private final Jwt jwt = new Jwt();
     private final OpenAi openai = new OpenAi();
     private final Github github = new Github();
+    private final Jira jira = new Jira();
     private final Email email = new Email();
     private final Mcp mcp = new Mcp();
     private String corsOrigins = "http://localhost:4200";
@@ -17,6 +18,7 @@ public class AppProperties {
     public Jwt getJwt() { return jwt; }
     public OpenAi getOpenai() { return openai; }
     public Github getGithub() { return github; }
+    public Jira getJira() { return jira; }
     public Email getEmail() { return email; }
     public Mcp getMcp() { return mcp; }
     public String getCorsOrigins() { return corsOrigins; }
@@ -48,6 +50,32 @@ public class AppProperties {
         public String getEmbeddingModel() { return embeddingModel; }
         public void setEmbeddingModel(String embeddingModel) { this.embeddingModel = embeddingModel; }
         public boolean configured() { return apiKey != null && !apiKey.isBlank(); }
+    }
+
+    /**
+     * Operator-level Jira Cloud defaults (environment variables). A workspace owner can also connect Jira in
+     * Settings; those values win. Uses an Atlassian API token with basic auth, which is free on every Jira plan.
+     */
+    public static class Jira {
+        private String baseUrl = "";
+        private String email = "";
+        private String apiToken = "";
+        private String projectKey = "";
+        private String issueType = "Task";
+        public String getBaseUrl() { return baseUrl; }
+        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getApiToken() { return apiToken; }
+        public void setApiToken(String apiToken) { this.apiToken = apiToken; }
+        public String getProjectKey() { return projectKey; }
+        public void setProjectKey(String projectKey) { this.projectKey = projectKey; }
+        public String getIssueType() { return issueType; }
+        public void setIssueType(String issueType) { this.issueType = issueType; }
+        public boolean configured() {
+            return notBlank(baseUrl) && notBlank(email) && notBlank(apiToken) && notBlank(projectKey);
+        }
+        private static boolean notBlank(String value) { return value != null && !value.isBlank(); }
     }
 
     public static class Github {

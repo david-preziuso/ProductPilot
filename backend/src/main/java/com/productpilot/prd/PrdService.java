@@ -44,11 +44,12 @@ public class PrdService {
     private final AuditService audit;
     private final AppProperties properties;
     private final GithubPublisher github;
+    private final JiraPublisher jira;
 
     public PrdService(WorkspaceAccess access, ProductOpportunityRepository opportunities, OpportunityFeedbackLinkRepository links,
                       FeedbackRepository feedback, CustomerRepository customers, CustomerService customerService,
                       ProductRequirementRepository prds, PrdVersionRepository versions, GeneratedTicketRepository tickets,
-                      AuditService audit, AppProperties properties, GithubPublisher github) {
+                      AuditService audit, AppProperties properties, GithubPublisher github, JiraPublisher jira) {
         this.access = access;
         this.opportunities = opportunities;
         this.links = links;
@@ -61,6 +62,7 @@ public class PrdService {
         this.audit = audit;
         this.properties = properties;
         this.github = github;
+        this.jira = jira;
     }
 
     @Transactional
@@ -180,9 +182,23 @@ public class PrdService {
         }
         ticket.status = TicketDraftStatus.APPROVED;
         ticket.approvedBy = CurrentUser.get().id();
+        if (jira.selected(workspaceId)) {
+            JiraPublisher.Published published = jira.publish(workspaceId, ticket, CurrentUser.get().fullName());
+            ticket.issueTracker = "JIRA";
+            ticket.externalIssueKey = published.key();
+            ticket.externalIssueUrl = published.url();
+            ticket.demoIssue = published.demo();
+            ticket.status = TicketDraftStatus.PUBLISHED;
+            audit.record(workspaceId, CurrentUser.get().id(), "JIRA_ISSUE_APPROVED", "GENERATED_TICKET", ticket.id,
+                    Map.of("key", published.key(), "url", published.url(), "demo", published.demo()));
+            return ticketView(ticket);
+        }
         GithubPublisher.Published published = github.publish(workspaceId, ticket);
         ticket.githubIssueNumber = published.number();
         ticket.githubIssueUrl = published.url();
+        ticket.issueTracker = "GITHUB";
+        ticket.externalIssueKey = "#" + published.number();
+        ticket.externalIssueUrl = published.url();
         ticket.demoIssue = published.demo();
         ticket.status = TicketDraftStatus.PUBLISHED;
         audit.record(workspaceId, CurrentUser.get().id(), "GITHUB_ISSUE_APPROVED", "GENERATED_TICKET", ticket.id,
@@ -279,7 +295,8 @@ public class PrdService {
     private TicketView ticketView(GeneratedTicket ticket) {
         return new TicketView(ticket.id, ticket.prdId, ticket.title, ticket.description, ticket.requirements,
                 ticket.acceptanceCriteria, ticket.dependencies, ticket.testCases, ticket.status.name(),
-                ticket.githubIssueNumber, ticket.githubIssueUrl, ticket.demoIssue);
+                ticket.githubIssueNumber, ticket.githubIssueUrl, ticket.demoIssue, ticket.issueTracker,
+                ticket.externalIssueKey, ticket.externalIssueUrl);
     }
 
     private static String clip(String value, int max) {
@@ -292,7 +309,7 @@ public class PrdService {
     public record VersionView(UUID id, int versionNumber, String changeSummary, String createdAt) {}
     public record TicketView(UUID id, UUID prdId, String title, String description, String requirements, String acceptanceCriteria,
                              String dependencies, String testCases, String status, Integer githubIssueNumber, String githubIssueUrl,
-                             boolean demoIssue) {}
+                             boolean demoIssue, String issueTracker, String externalIssueKey, String externalIssueUrl) {}
     public record TicketWrite(String title, String description, String requirements, String acceptanceCriteria, String dependencies, String testCases) {}
     public record PublishRequest(boolean confirm) {}
     public record SaveRequest(Map<String, Object> content, String changeSummary, PrdStatus status) {}
