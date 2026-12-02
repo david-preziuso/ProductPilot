@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -58,15 +59,20 @@ class McpServerIntegrationTest {
     @Autowired AuditEventRepository auditEvents;
 
     @Test
-    void listsSixReadOnlyToolsAndTwoPrompts() throws Exception {
+    void listsSixReadToolsThreeDraftToolsAndTwoPrompts() throws Exception {
         Session session = register("tools");
         try (McpSyncClient client = client(createToken(session, "Claude Desktop"))) {
             List<Tool> tools = client.listTools().tools();
             Set<String> names = tools.stream().map(Tool::name).collect(Collectors.toSet());
-            assertEquals(Set.of("search_feedback", "get_feedback", "get_insights", "list_opportunities",
-                    "get_opportunity", "get_prd"), names);
+            Set<String> readTools = Set.of("search_feedback", "get_feedback", "get_insights", "list_opportunities",
+                    "get_opportunity", "get_prd");
+            Set<String> draftTools = Set.of("propose_opportunity", "draft_prd", "update_prd_draft");
+            Set<String> expected = new java.util.HashSet<>(readTools);
+            expected.addAll(draftTools);
+            assertEquals(expected, names);
             tools.forEach(tool -> {
-                assertTrue(tool.annotations().readOnlyHint(), tool.name() + " should be read-only");
+                assertEquals(readTools.contains(tool.name()), tool.annotations().readOnlyHint(),
+                        tool.name() + " read-only hint");
                 assertFalse(tool.annotations().destructiveHint(), tool.name() + " should not be destructive");
             });
 
@@ -191,6 +197,97 @@ class McpServerIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void readOnlyTokensCannotUseDraftTools() throws Exception {
+        Session session = register("readonly");
+        String feedbackId = createFeedback(session, "Slow dashboard", "The dashboard takes ages to load.");
+        try (McpSyncClient client = client(createToken(session, "Read only"))) {
+            CallToolResult result = client.callTool(new CallToolRequest("propose_opportunity", Map.of(
+                    "title", "Faster dashboard", "problemStatement", "The dashboard is slow.",
+                    "feedbackIds", List.of(feedbackId), "rationale", "Customers wait on it.")));
+            assertTrue(result.isError());
+            assertTrue(text(result).contains("read-only"));
+        }
+        mvc.perform(get("/api/workspaces/" + session.workspaceId() + "/opportunities").header("Authorization", session.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void draftToolsCreateOnlyDraftsAPersonMustApprove() throws Exception {
+        Session session = register("drafts");
+        String feedbackId = createFeedback(session, "Bulk report export", "Doing reports one by one takes all morning.");
+        String opportunityId;
+        try (McpSyncClient client = client(createToken(session, "Planning agents", "DRAFT"))) {
+            CallToolResult proposed = client.callTool(new CallToolRequest("propose_opportunity", Map.of(
+                    "title", "Bulk report export", "problemStatement", "Reports are downloaded one at a time.",
+                    "feedbackIds", List.of(feedbackId), "rationale", "Customers lose a morning a month.",
+                    "suggestedScoreInputs", "urgency 4: monthly close")));
+            assertFalse(proposed.isError(), text(proposed));
+            JsonNode opportunity = json.readTree(text(proposed)).get("data");
+            opportunityId = opportunity.get("id").asText();
+            assertEquals("UNDER_CONSIDERATION", opportunity.get("status").asText());
+            assertTrue(opportunity.get("description").asText().contains("Proposed by an AI assistant"));
+
+            CallToolResult prd = client.callTool(new CallToolRequest("draft_prd", Map.of("opportunityId", opportunityId)));
+            assertFalse(prd.isError(), text(prd));
+            JsonNode prdView = json.readTree(text(prd)).get("data");
+            String prdId = prdView.get("id").asText();
+            assertEquals("DRAFT", prdView.get("status").asText());
+            String quoteBefore = prdView.at("/content/evidence/0/quote").asText();
+
+            CallToolResult edited = client.callTool(new CallToolRequest("update_prd_draft", Map.of(
+                    "prdId", prdId, "changeSummary", "Sharper summary",
+                    "sections", Map.of("executiveSummary", "Let customers export many reports at once.",
+                            "risks", List.of("Large exports may time out.")))));
+            assertFalse(edited.isError(), text(edited));
+            JsonNode editedView = json.readTree(text(edited)).get("data");
+            assertEquals("DRAFT", editedView.get("status").asText(), "assistants can never approve");
+            assertEquals("Let customers export many reports at once.", editedView.at("/content/executiveSummary").asText());
+            assertEquals(quoteBefore, editedView.at("/content/evidence/0/quote").asText(), "evidence is preserved");
+
+            CallToolResult evidenceEdit = client.callTool(new CallToolRequest("update_prd_draft", Map.of(
+                    "prdId", prdId, "changeSummary", "x", "sections", Map.of("evidence", List.of("made up")))));
+            assertTrue(evidenceEdit.isError());
+
+            // Once a person approves the PRD, assistants can no longer change it.
+            approvePrd(session, prdId);
+            CallToolResult afterApproval = client.callTool(new CallToolRequest("update_prd_draft", Map.of(
+                    "prdId", prdId, "changeSummary", "x", "sections", Map.of("executiveSummary", "Changed"))));
+            assertTrue(afterApproval.isError());
+            assertTrue(text(afterApproval).contains("already approved"));
+        }
+    }
+
+    @Test
+    void draftToolsCannotUseAnotherWorkspacesFeedback() throws Exception {
+        Session mine = register("draft-mine");
+        Session theirs = register("draft-theirs");
+        String theirFeedback = createFeedback(theirs, "Private", "Only theirs.");
+        try (McpSyncClient client = client(createToken(mine, "Agents", "DRAFT"))) {
+            CallToolResult result = client.callTool(new CallToolRequest("propose_opportunity", Map.of(
+                    "title", "Steal", "problemStatement", "x", "feedbackIds", List.of(theirFeedback), "rationale", "x")));
+            assertTrue(result.isError());
+        }
+        mvc.perform(get("/api/workspaces/" + mine.workspaceId() + "/opportunities").header("Authorization", mine.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private void approvePrd(Session session, String prdId) throws Exception {
+        String current = mvc.perform(get("/api/workspaces/" + session.workspaceId() + "/prds/" + prdId)
+                        .header("Authorization", session.bearer()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode content = json.readTree(current).get("content");
+        mvc.perform(put("/api/workspaces/" + session.workspaceId() + "/prds/" + prdId)
+                        .header("Authorization", session.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("content", content, "changeSummary", "Approve",
+                                "status", "APPROVED"))))
+                .andExpect(status().isOk());
+    }
+
     // ---- helpers ----
 
     private McpSyncClient client(String token) {
@@ -215,10 +312,14 @@ class McpServerIntegrationTest {
     }
 
     private String createToken(Session session, String name) throws Exception {
+        return createToken(session, name, "READ");
+    }
+
+    private String createToken(Session session, String name, String scope) throws Exception {
         MvcResult result = mvc.perform(post("/api/workspaces/" + session.workspaceId() + "/mcp-tokens")
                         .header("Authorization", session.bearer())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"" + name + "\"}"))
+                        .content("{\"name\":\"" + name + "\",\"scope\":\"" + scope + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         String secret = json.readTree(result.getResponse().getContentAsString()).get("secret").asText();

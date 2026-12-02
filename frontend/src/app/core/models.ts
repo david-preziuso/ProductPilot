@@ -300,6 +300,7 @@ export interface McpToken {
   id: string;
   name: string;
   preview: string;
+  scope: 'READ' | 'DRAFT';
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;

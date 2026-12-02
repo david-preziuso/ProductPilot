@@ -13,6 +13,7 @@ import com.productpilot.config.AppProperties;
 import com.productpilot.domain.Domain.FeedbackCategory;
 import com.productpilot.domain.Domain.FeedbackStatus;
 import com.productpilot.domain.Domain.PriorityLevel;
+import com.productpilot.domain.Domain.RoadmapStatus;
 import com.productpilot.feedback.FeedbackService;
 import com.productpilot.insights.InsightsService;
 import com.productpilot.opportunity.OpportunityService;
@@ -43,10 +44,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * ProductPilot's MCP tools. All of them are read-only wrappers around existing services.
+ * ProductPilot's MCP tools: read-only wrappers around existing services, plus three draft tools.
+ *
+ * <p>Draft tools need a token with {@link McpScope#DRAFT}. They only create things a person must still review in
+ * the app: an opportunity in "Under consideration", a PRD in DRAFT, or edits to a PRD that is still a draft. No
+ * tool can approve, publish, change scores, or delete anything.
  *
  * <p>Every call:
  * <ol>
@@ -131,8 +137,48 @@ public class McpTools {
                                 + "quotes kept as evidence. Returns a message if no PRD exists yet.",
                         schema(Map.of("opportunityId", prop("string", "The opportunity id (UUID).")),
                                 List.of("opportunityId")),
-                        this::getPrd));
+                        this::getPrd),
+                draftTool("propose_opportunity", "Propose opportunity",
+                        "Draft-scope tokens only. Propose a new product opportunity backed by feedback ids from this "
+                                + "workspace. It is created in 'Under consideration' for a person to review; score "
+                                + "inputs are not applied (put suggestions in suggestedScoreInputs). Call "
+                                + "list_opportunities first to avoid duplicates.",
+                        schema(Map.of(
+                                "title", prop("string", "Short opportunity title (max 200 characters)."),
+                                "problemStatement", prop("string", "The customer problem in one or two sentences."),
+                                "feedbackIds", Map.of("type", "array", "items", Map.of("type", "string"),
+                                        "minItems", 1, "maxItems", 50,
+                                        "description", "Ids of the feedback that supports this opportunity."),
+                                "rationale", prop("string", "Why this is worth building, citing the evidence."),
+                                "suggestedScoreInputs", prop("string",
+                                        "Optional suggested urgency, alignment, impact, and effort with reasons. Shown "
+                                                + "to the reviewer; not applied to the score.")),
+                                List.of("title", "problemStatement", "feedbackIds", "rationale")),
+                        this::proposeOpportunity),
+                draftTool("draft_prd", "Draft PRD",
+                        "Draft-scope tokens only. Create a DRAFT PRD for an opportunity from its linked evidence, or "
+                                + "return the existing PRD. A person must approve it in ProductPilot.",
+                        schema(Map.of("opportunityId", prop("string", "The opportunity id (UUID).")),
+                                List.of("opportunityId")),
+                        this::draftPrd),
+                draftTool("update_prd_draft", "Update PRD draft",
+                        "Draft-scope tokens only. Rewrite narrative sections of a PRD that is still a DRAFT. Allowed "
+                                + "sections: " + String.join(", ", PRD_SECTIONS) + ". Customer evidence quotes cannot be "
+                                + "changed, approved PRDs are refused, and the status stays DRAFT.",
+                        schema(Map.of(
+                                "prdId", prop("string", "The PRD id (UUID)."),
+                                "sections", Map.of("type", "object", "description",
+                                        "Section name to new value: a string, or a list of strings for list sections."),
+                                "changeSummary", prop("string", "One line describing what changed and why.")),
+                                List.of("prdId", "sections", "changeSummary")),
+                        this::updatePrdDraft));
     }
+
+    /** PRD sections an assistant may rewrite. Evidence, requirements with evidence links, and status are excluded. */
+    static final List<String> PRD_SECTIONS = List.of("executiveSummary", "targetUsers", "proposedSolution", "goals",
+            "nonGoals", "risks", "openQuestions", "successMetrics", "dependencies");
+    private static final Set<String> PRD_LIST_SECTIONS = Set.of("goals", "nonGoals", "risks", "openQuestions",
+            "successMetrics", "dependencies");
 
     // ---- Tool bodies: each one is a thin wrapper around an existing service ----
 
@@ -197,6 +243,64 @@ public class McpTools {
                         "message", "No PRD has been drafted for this opportunity yet."));
     }
 
+    private Object proposeOpportunity(UUID workspaceId, Args args) {
+        String title = args.requiredText("title", 200);
+        String problem = args.requiredText("problemStatement", 2000);
+        String rationale = args.requiredText("rationale", 4000);
+        String suggestions = args.optionalText("suggestedScoreInputs", 1000);
+        List<UUID> feedbackIds = args.uuidList("feedbackIds", 1, 50);
+        String description = "Proposed by an AI assistant through MCP. Review the evidence before moving it out of "
+                + "Under consideration.\n\nRationale: " + rationale
+                + (suggestions == null ? "" : "\n\nSuggested score inputs (not applied): " + suggestions);
+        return opportunities.create(workspaceId, new OpportunityService.WriteRequest(title, problem, description,
+                null, null, null, null, null, RoadmapStatus.UNDER_CONSIDERATION, feedbackIds));
+    }
+
+    private Object draftPrd(UUID workspaceId, Args args) {
+        return prds.generate(workspaceId, args.uuid("opportunityId"), false);
+    }
+
+    private Object updatePrdDraft(UUID workspaceId, Args args) {
+        UUID prdId = args.uuid("prdId");
+        String summary = args.requiredText("changeSummary", 300);
+        Map<String, Object> sections = args.object("sections");
+        if (sections.isEmpty()) {
+            throw new IllegalArgumentException("'sections' must include at least one section.");
+        }
+        Map<String, Object> clean = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : sections.entrySet()) {
+            String key = entry.getKey();
+            if (!PRD_SECTIONS.contains(key)) {
+                throw new IllegalArgumentException("'" + key + "' cannot be edited. Allowed: " + String.join(", ", PRD_SECTIONS) + ".");
+            }
+            clean.put(key, sectionValue(key, entry.getValue()));
+        }
+        return prds.saveAssistantDraft(workspaceId, prdId, clean, "AI draft via MCP: " + summary);
+    }
+
+    private static Object sectionValue(String key, Object value) {
+        if (PRD_LIST_SECTIONS.contains(key)) {
+            List<?> items = value instanceof List<?> list ? list : List.of(value == null ? "" : value);
+            if (items.size() > 20) {
+                throw new IllegalArgumentException("'" + key + "' can have at most 20 items.");
+            }
+            List<String> strings = new ArrayList<>();
+            for (Object item : items) {
+                String text = item == null ? "" : item.toString().trim();
+                if (text.isEmpty() || text.length() > 1000) {
+                    throw new IllegalArgumentException("Each item in '" + key + "' must be 1-1000 characters.");
+                }
+                strings.add(text);
+            }
+            return strings;
+        }
+        String text = value == null ? "" : value.toString().trim();
+        if (text.isEmpty() || text.length() > 4000) {
+            throw new IllegalArgumentException("'" + key + "' must be 1-4000 characters.");
+        }
+        return text;
+    }
+
     // ---- Shared call handling ----
 
     @FunctionalInterface
@@ -206,23 +310,43 @@ public class McpTools {
 
     private SyncToolSpecification tool(String name, String title, String description, JsonSchema schema,
                                        ToolBody body) {
+        return spec(name, title, description, schema, body, false);
+    }
+
+    private SyncToolSpecification draftTool(String name, String title, String description, JsonSchema schema,
+                                            ToolBody body) {
+        return spec(name, title, description, schema, body, true);
+    }
+
+    private SyncToolSpecification spec(String name, String title, String description, JsonSchema schema,
+                                       ToolBody body, boolean draft) {
+        // Draft tools write, but only drafts: not read-only, not destructive, not idempotent.
+        ToolAnnotations annotations = draft
+                ? new ToolAnnotations(title, false, false, false, false, null)
+                : new ToolAnnotations(title, true, false, true, false, null);
         Tool tool = Tool.builder()
                 .name(name)
                 .title(title)
                 .description(description)
                 .inputSchema(schema)
-                .annotations(new ToolAnnotations(title, true, false, true, false, null))
+                .annotations(annotations)
                 .build();
         return SyncToolSpecification.builder()
                 .tool(tool)
-                .callHandler((exchange, request) -> call(name, exchange, request, body))
+                .callHandler((exchange, request) -> call(name, exchange, request, body, draft))
                 .build();
     }
 
-    CallToolResult call(String name, McpSyncServerExchange exchange, CallToolRequest request, ToolBody body) {
+    CallToolResult call(String name, McpSyncServerExchange exchange, CallToolRequest request, ToolBody body,
+                        boolean draft) {
         Object attribute = exchange.transportContext().get(McpAuth.ATTRIBUTE);
         if (!(attribute instanceof McpAuth auth)) {
             return error("Not authenticated. Connect with a ProductPilot MCP access token.");
+        }
+        if (draft && !auth.canDraft()) {
+            recordCall(auth, name, false);
+            return error("This token is read-only. In ProductPilot Settings, create a token with draft access to use "
+                    + name + ".");
         }
         var user = users.findById(auth.userId());
         if (user.isEmpty()) {
@@ -254,7 +378,7 @@ public class McpTools {
     private void recordCall(McpAuth auth, String tool, boolean ok) {
         try {
             audit.record(auth.workspaceId(), auth.userId(), "mcp.tool_call", "mcp_token", auth.tokenId(),
-                    Map.of("tool", tool, "ok", ok));
+                    Map.of("tool", tool, "ok", ok, "scope", auth.scope().name()));
         } catch (RuntimeException e) {
             log.warn("Could not audit MCP tool call {}", tool, e);
         }
@@ -335,6 +459,53 @@ public class McpTools {
 
         Args(Map<String, Object> values) {
             this.values = values;
+        }
+
+        String requiredText(String name, int max) {
+            String text = string(name);
+            if (text == null) {
+                throw new IllegalArgumentException("'" + name + "' is required.");
+            }
+            if (text.length() > max) {
+                throw new IllegalArgumentException("'" + name + "' must be at most " + max + " characters.");
+            }
+            return text;
+        }
+
+        String optionalText(String name, int max) {
+            String text = string(name);
+            if (text != null && text.length() > max) {
+                throw new IllegalArgumentException("'" + name + "' must be at most " + max + " characters.");
+            }
+            return text;
+        }
+
+        List<UUID> uuidList(String name, int min, int max) {
+            Object value = values.get(name);
+            if (!(value instanceof List<?> list) || list.size() < min || list.size() > max) {
+                throw new IllegalArgumentException("'" + name + "' must be a list of " + min + "-" + max + " ids.");
+            }
+            List<UUID> ids = new ArrayList<>();
+            for (Object item : list) {
+                try {
+                    UUID id = UUID.fromString(String.valueOf(item).trim());
+                    if (!ids.contains(id)) {
+                        ids.add(id);
+                    }
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("Every item in '" + name + "' must be a UUID.");
+                }
+            }
+            return ids;
+        }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> object(String name) {
+            Object value = values.get(name);
+            if (!(value instanceof Map<?, ?> map)) {
+                throw new IllegalArgumentException("'" + name + "' must be an object.");
+            }
+            return (Map<String, Object>) map;
         }
 
         String string(String name) {

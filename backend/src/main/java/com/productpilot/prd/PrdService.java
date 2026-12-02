@@ -99,6 +99,23 @@ public class PrdService {
         return view(require(workspaceId, prdId));
     }
 
+    /**
+     * Applies section edits from an AI assistant (via MCP) to a PRD that is still a draft. The status is never
+     * changed, approved PRDs are refused, and verified customer evidence is preserved by {@link #save}.
+     */
+    @Transactional
+    public PrdView saveAssistantDraft(UUID workspaceId, UUID prdId, Map<String, Object> sections, String changeSummary) {
+        access.requireMember(workspaceId);
+        ProductRequirement prd = require(workspaceId, prdId);
+        if (prd.status != PrdStatus.DRAFT) {
+            throw ApiException.conflict("This PRD is already approved. Only a person can change it, in ProductPilot.");
+        }
+        Map<String, Object> content = new java.util.LinkedHashMap<>(prd.content == null ? Map.of() : prd.content);
+        content.putAll(sections);
+        content.put("lastDraftedBy", "ai-assistant-via-mcp");
+        return save(workspaceId, prdId, content, changeSummary, null);
+    }
+
     @Transactional
     public PrdView save(UUID workspaceId, UUID prdId, Map<String, Object> content, String changeSummary, PrdStatus status) {
         access.requireMember(workspaceId);

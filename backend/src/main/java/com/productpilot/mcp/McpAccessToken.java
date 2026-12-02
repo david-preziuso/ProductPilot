@@ -29,6 +29,9 @@ public class McpAccessToken extends Identified {
     public Instant lastUsedAt;
     @Column(name = "revoked_at")
     public Instant revokedAt;
+    /** READ (default) or DRAFT. See {@link McpScope}. */
+    @Column(nullable = false, length = 16)
+    public String scope = McpScope.READ.name();
 
     public boolean active() {
         return revokedAt == null;

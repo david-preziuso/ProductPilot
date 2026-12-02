@@ -53,10 +53,16 @@ import { actionError, errorText } from '../core/format';
           <h2>Connect an AI assistant (MCP)</h2>
           <p class="muted">
             Let Claude or another MCP client read this workspace: feedback, insights, opportunities and PRDs.
-            Tokens are read-only, cover only this workspace, and never include customer email addresses.
+            Each token covers only this workspace and never returns customer email addresses. Draft access also
+            lets an assistant propose opportunities and draft PRDs for you to review; it can never approve, publish,
+            or delete anything.
           </p>
           <form [formGroup]="mcpForm" (ngSubmit)="createMcpToken()" class="row">
             <input formControlName="name" maxlength="80" placeholder="e.g. Claude Code on my laptop" aria-label="Token name">
+            <select formControlName="scope" aria-label="Token access">
+              <option value="READ">Read only</option>
+              <option value="DRAFT">Read + create drafts</option>
+            </select>
             <button class="btn" type="submit" [disabled]="busy || !mcpForm.valid">Create token</button>
           </form>
           @if (newSecret) {
@@ -75,7 +81,7 @@ import { actionError, errorText } from '../core/format';
           @for (token of mcpTokens; track token.id) {
             <div class="row token-row">
               <span>
-                <strong>{{ token.name }}</strong> · <code>{{ token.preview }}</code><br>
+                <strong>{{ token.name }}</strong> · <code>{{ token.preview }}</code> · {{ token.scope === 'DRAFT' ? 'Read + drafts' : 'Read only' }}<br>
                 <span class="muted">
                   Created {{ token.createdAt | date: 'mediumDate' }} ·
                   @if (!token.active) { Revoked }
@@ -179,7 +185,10 @@ export class SettingsComponent implements OnInit {
     this.jiraForm = this.fb.nonNullable.group({
       enabled: false, baseUrl: '', email: '', apiToken: '', projectKey: '', issueType: 'Task'
     });
-    this.mcpForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.maxLength(80)]] });
+    this.mcpForm = this.fb.nonNullable.group({
+      name: ['', [Validators.required, Validators.maxLength(80)]],
+      scope: this.fb.nonNullable.control<'READ' | 'DRAFT'>('READ')
+    });
     this.email = this.fb.nonNullable.group({
       fromName: 'Maya Chen', fromEmail: 'maya@lumenhq.com', subject: 'Export is still one report at a time',
       externalMessageId: `sim-${Date.now()}`, threadId: '', body: 'Please add a way to download every monthly report at once. Doing them one by one takes the whole morning.'
@@ -243,14 +252,15 @@ export class SettingsComponent implements OnInit {
   createMcpToken(): void {
     if (this.busy || !this.mcpForm.valid) return;
     this.busy = true;
-    this.api.createMcpToken(this.mcpForm.getRawValue().name.trim()).subscribe({
+    const value = this.mcpForm.getRawValue();
+    this.api.createMcpToken(value.name.trim(), value.scope).subscribe({
       next: (created) => {
         this.busy = false;
         this.error = '';
         this.message = '';
         this.newSecret = created.secret;
         this.mcpTokens = [created.token, ...this.mcpTokens];
-        this.mcpForm.reset();
+        this.mcpForm.reset({ name: '', scope: 'READ' });
       },
       error: (err) => { this.busy = false; this.message = ''; this.error = actionError(err, 'The token could not be created. Try again.'); }
     });
