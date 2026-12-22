@@ -3,7 +3,6 @@ package com.productpilot.prd;
 import com.productpilot.ai.UntrustedText;
 import com.productpilot.audit.AuditService;
 import com.productpilot.common.ApiException;
-import com.productpilot.config.AppProperties;
 import com.productpilot.customer.CustomerService;
 import com.productpilot.domain.Domain.PrdStatus;
 import com.productpilot.domain.Domain.TicketDraftStatus;
@@ -42,14 +41,13 @@ public class PrdService {
     private final PrdVersionRepository versions;
     private final GeneratedTicketRepository tickets;
     private final AuditService audit;
-    private final AppProperties properties;
     private final GithubPublisher github;
     private final JiraPublisher jira;
 
     public PrdService(WorkspaceAccess access, ProductOpportunityRepository opportunities, OpportunityFeedbackLinkRepository links,
                       FeedbackRepository feedback, CustomerRepository customers, CustomerService customerService,
                       ProductRequirementRepository prds, PrdVersionRepository versions, GeneratedTicketRepository tickets,
-                      AuditService audit, AppProperties properties, GithubPublisher github, JiraPublisher jira) {
+                      AuditService audit, GithubPublisher github, JiraPublisher jira) {
         this.access = access;
         this.opportunities = opportunities;
         this.links = links;
@@ -60,7 +58,6 @@ public class PrdService {
         this.versions = versions;
         this.tickets = tickets;
         this.audit = audit;
-        this.properties = properties;
         this.github = github;
         this.jira = jira;
     }
@@ -75,14 +72,13 @@ public class PrdService {
             return view(existing.get());
         }
         Map<String, Object> content = PrdComposer.compose(opportunity.title, opportunity.problemStatement, opportunity.description,
-                evidence(workspaceId, opportunityId), opportunity.effort, opportunity.strategicAlignment, opportunity.businessImpact,
-                !properties.getOpenai().configured());
+                evidence(workspaceId, opportunityId), opportunity.effort, opportunity.strategicAlignment, opportunity.businessImpact);
         ProductRequirement prd = existing.orElseGet(ProductRequirement::new);
         boolean created = prd.id == null;
         prd.workspaceId = workspaceId;
         prd.opportunityId = opportunityId;
         prd.title = opportunity.title;
-        prd.status = created ? PrdStatus.DRAFT : prd.status;
+        prd.status = PrdStatus.DRAFT;
         prd.currentVersion = created ? 1 : prd.currentVersion + 1;
         prd.content = content;
         prd.createdBy = CurrentUser.get().id();
@@ -113,22 +109,29 @@ public class PrdService {
         Map<String, Object> content = new java.util.LinkedHashMap<>(prd.content == null ? Map.of() : prd.content);
         content.putAll(sections);
         content.put("lastDraftedBy", "ai-assistant-via-mcp");
-        return save(workspaceId, prdId, content, changeSummary, null);
+        return saveRevision(workspaceId, prd, content, changeSummary, null, "assistant");
     }
 
     @Transactional
     public PrdView save(UUID workspaceId, UUID prdId, Map<String, Object> content, String changeSummary, PrdStatus status) {
         access.requireMember(workspaceId);
         ProductRequirement prd = require(workspaceId, prdId);
+        return saveRevision(workspaceId, prd, content, changeSummary, status, "human");
+    }
+
+    private PrdView saveRevision(UUID workspaceId, ProductRequirement prd, Map<String, Object> content,
+                                 String changeSummary, PrdStatus status, String editor) {
+        UUID prdId = prd.id;
         if (content == null || content.isEmpty()) {
             throw ApiException.badRequest("validation_error", "PRD content is required.");
         }
+        content = new LinkedHashMap<>(content);
         preserveEvidence(prd, content);
+        boolean changed = !java.util.Objects.equals(prd.content.get("proposedSolution"), content.get("proposedSolution"));
+        content.put("solutionOrigin", changed ? editor : prd.content.getOrDefault("solutionOrigin", "unknown"));
         prd.content = content;
         prd.currentVersion = prd.currentVersion + 1;
-        if (status != null) {
-            prd.status = status;
-        }
+        prd.status = status == null ? PrdStatus.DRAFT : status;
         saveVersion(prd, changeSummary == null || changeSummary.isBlank() ? "Edited by a person" : changeSummary.trim());
         audit.record(workspaceId, CurrentUser.get().id(), "PRD_SAVED", "PRD", prd.id, Map.of("version", prd.currentVersion));
         return view(prd);
@@ -151,6 +154,7 @@ public class PrdService {
             GeneratedTicket ticket = new GeneratedTicket();
             ticket.workspaceId = workspaceId;
             ticket.prdId = prd.id;
+            ticket.prdVersion = prd.currentVersion;
             ticket.title = clip(String.valueOf(story.getOrDefault("story", prd.title)), 200);
             ticket.description = "PRD: " + prd.title + "\n\n" + story.getOrDefault("story", "")
                     + "\n\nCustomer quotes stay in the PRD and are marked verified there. This ticket text is a draft.";
@@ -193,9 +197,13 @@ public class PrdService {
         if (ticket.status == TicketDraftStatus.PUBLISHED) {
             throw ApiException.conflict("This ticket was already published.");
         }
-        ProductRequirement prd = require(workspaceId, ticket.prdId);
+        ProductRequirement prd = prds.findLockedByIdAndWorkspaceId(ticket.prdId, workspaceId)
+                .orElseThrow(() -> ApiException.notFound("PRD not found."));
         if (prd.status != PrdStatus.APPROVED) {
             throw ApiException.badRequest("prd_not_approved", "Approve the PRD before creating an issue.");
+        }
+        if (ticket.prdVersion == null || ticket.prdVersion != prd.currentVersion) {
+            throw ApiException.conflict("This ticket is from an older or unknown PRD version. Draft a new ticket.");
         }
         ticket.status = TicketDraftStatus.APPROVED;
         ticket.approvedBy = CurrentUser.get().id();
@@ -272,7 +280,7 @@ public class PrdService {
     }
 
     private GeneratedTicket requireTicket(UUID workspaceId, UUID ticketId) {
-        return tickets.findByIdAndWorkspaceId(ticketId, workspaceId).orElseThrow(() -> ApiException.notFound("Draft ticket not found."));
+        return tickets.findLockedByIdAndWorkspaceId(ticketId, workspaceId).orElseThrow(() -> ApiException.notFound("Draft ticket not found."));
     }
 
     @SuppressWarnings("unchecked")
@@ -310,7 +318,7 @@ public class PrdService {
     }
 
     private TicketView ticketView(GeneratedTicket ticket) {
-        return new TicketView(ticket.id, ticket.prdId, ticket.title, ticket.description, ticket.requirements,
+        return new TicketView(ticket.id, ticket.prdId, ticket.prdVersion, ticket.title, ticket.description, ticket.requirements,
                 ticket.acceptanceCriteria, ticket.dependencies, ticket.testCases, ticket.status.name(),
                 ticket.githubIssueNumber, ticket.githubIssueUrl, ticket.demoIssue, ticket.issueTracker,
                 ticket.externalIssueKey, ticket.externalIssueUrl);
@@ -324,7 +332,7 @@ public class PrdService {
     public record PrdView(UUID id, UUID opportunityId, String title, String status, int currentVersion,
                           Map<String, Object> content, List<VersionView> versions) {}
     public record VersionView(UUID id, int versionNumber, String changeSummary, String createdAt) {}
-    public record TicketView(UUID id, UUID prdId, String title, String description, String requirements, String acceptanceCriteria,
+    public record TicketView(UUID id, UUID prdId, Integer prdVersion, String title, String description, String requirements, String acceptanceCriteria,
                              String dependencies, String testCases, String status, Integer githubIssueNumber, String githubIssueUrl,
                              boolean demoIssue, String issueTracker, String externalIssueKey, String externalIssueUrl) {}
     public record TicketWrite(String title, String description, String requirements, String acceptanceCriteria, String dependencies, String testCases) {}

@@ -470,6 +470,8 @@ public final class Entities {
         public UUID workspaceId;
         @Column(name = "prd_id", nullable = false)
         public UUID prdId;
+        @Column(name = "prd_version", updatable = false)
+        public Integer prdVersion;
         @Column(nullable = false, length = 200)
         public String title;
         @Column(nullable = false, columnDefinition = "text")

@@ -239,6 +239,55 @@ class ProductPilotIntegrationTest {
     }
 
     @Test
+    void editsInvalidateApprovalAndOldTicketsStayBlockedAfterReapproval() throws Exception {
+        Session session = register("prd-" + UUID.randomUUID() + "@example.com");
+        String feedbackId = createFeedback(session, "Maya Chen", "maya@lumenhq.com", "Export reports", "I wish I could export multiple reports at once.");
+        String opportunity = mvc.perform(post("/api/workspaces/" + session.workspaceId + "/opportunities")
+                        .header("Authorization", session.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Bulk export\",\"problemStatement\":\"Reports are downloaded one at a time.\",\"feedbackIds\":[\"" + feedbackId + "\"]}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String opportunityId = json.readTree(opportunity).get("id").asText();
+        MvcResult generated = mvc.perform(post("/api/workspaces/" + session.workspaceId + "/opportunities/" + opportunityId + "/prd")
+                        .header("Authorization", session.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion").value(1))
+                .andExpect(jsonPath("$.content.evidence[0].verified").value(true))
+                .andReturn();
+        JsonNode prd = json.readTree(generated.getResponse().getContentAsString());
+        String prdId = prd.get("id").asText();
+        assertEquals("template", prd.at("/content/solutionOrigin").asText());
+        String path = "/api/workspaces/" + session.workspaceId + "/prds/" + prdId;
+        var content = (com.fasterxml.jackson.databind.node.ObjectNode) prd.get("content");
+        content.put("solutionOrigin", "ai-suggestion");
+        mvc.perform(put(path).header("Authorization", session.bearer()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("content", content, "status", "APPROVED"))))
+                .andExpect(jsonPath("$.content.solutionOrigin").value("template"));
+        String tickets = mvc.perform(post(path + "/tickets").header("Authorization", session.bearer()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$[0].prdVersion").value(2))
+                .andReturn().getResponse().getContentAsString();
+        String publish = "/api/workspaces/" + session.workspaceId + "/generated-tickets/"
+                + json.readTree(tickets).get(0).get("id").asText() + "/publish";
+        content.put("proposedSolution", "Only export one report.");
+        mvc.perform(put(path).header("Authorization", session.bearer()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("content", content))))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.content.solutionOrigin").value("human"));
+        mvc.perform(post(publish).header("Authorization", session.bearer()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirm\":true}")).andExpect(status().isBadRequest());
+        mvc.perform(put(path).header("Authorization", session.bearer()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("content", content, "status", "APPROVED"))))
+                .andExpect(jsonPath("$.currentVersion").value(4));
+        mvc.perform(post(publish).header("Authorization", session.bearer()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirm\":true}")).andExpect(status().isConflict());
+        mvc.perform(post(path + "/tickets").header("Authorization", session.bearer()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$[0].prdVersion").value(4));
+        mvc.perform(post("/api/workspaces/" + session.workspaceId + "/opportunities/" + opportunityId + "/prd?regenerate=true")
+                        .header("Authorization", session.bearer())).andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @Test
     void versionsPrdsAndRequiresApprovalBeforeADemoGithubIssue() throws Exception {
         Session session = register("prd-" + UUID.randomUUID() + "@example.com");
         String feedbackId = createFeedback(session, "Maya Chen", "maya@lumenhq.com", "Export reports", "I wish I could export multiple reports at once.");

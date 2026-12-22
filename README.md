@@ -211,3 +211,9 @@ Run notes are saved in `.productpilot/runs/<KEY>/` (gitignored).
 
 - [Architecture](docs/architecture.md)
 - [HTTP API](docs/api.md)
+
+### Approval and source tracking
+
+Each ordinary save or regeneration creates a draft revision. Approval applies to one revision. After editing, approve the new PRD and draft replacement tickets. Existing published links remain available. Migration V5 deliberately leaves older tickets without a source version because their original revision cannot be proven. Those drafts cannot be published.
+
+The built-in PRD composer uses templates even with an OpenAI key. The editor distinguishes template text, human changes, and changes made through an MCP assistant. New embeddings store the model that actually supplied their vector. If an earlier provider outage affected similarity results, regenerate those embeddings before comparing them.

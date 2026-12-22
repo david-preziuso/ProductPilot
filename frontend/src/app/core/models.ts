@@ -217,6 +217,7 @@ export interface Prd {
 }
 
 export interface GeneratedTicket {
+  prdVersion: number | null;
   id: string;
   prdId: string;
   title: string;
