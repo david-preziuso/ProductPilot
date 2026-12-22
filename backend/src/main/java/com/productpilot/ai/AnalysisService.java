@@ -26,9 +26,15 @@ public class AnalysisService {
     private final AppProperties properties;
     private final ObjectMapper mapper;
     private final DemoAnalyzer demo;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final HttpClient http;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AnalysisService(AppProperties properties, ObjectMapper mapper) {
+        this(properties, mapper, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+    }
+
+    AnalysisService(AppProperties properties, ObjectMapper mapper, HttpClient http) {
+        this.http = http;
         this.properties = properties;
         this.mapper = mapper;
         this.demo = new DemoAnalyzer(mapper);
@@ -46,19 +52,17 @@ public class AnalysisService {
         return new Result(AiProvider.DEMO, "demo-classifier-v1", validated, Map.of("demo", true, "quoteGrounded", true));
     }
 
-    public float[] embed(String text) {
+    public record Embedding(float[] vector, String model) {}
+
+    public Embedding embed(String text) {
         if (properties.getOpenai().configured()) {
             try {
-                return openAiEmbedding(text);
+                return new Embedding(openAiEmbedding(text), properties.getOpenai().getEmbeddingModel());
             } catch (Exception ex) {
                 log.warn("OpenAI embeddings failed, using the demo hasher: {}", ex.getMessage());
             }
         }
-        return FeatureHasher.hash(text);
-    }
-
-    public String embeddingModel() {
-        return properties.getOpenai().configured() ? properties.getOpenai().getEmbeddingModel() : FeatureHasher.MODEL;
+        return new Embedding(FeatureHasher.hash(text), FeatureHasher.MODEL);
     }
 
     private Result fromOpenAi(String title, String body, String areaHint) throws Exception {

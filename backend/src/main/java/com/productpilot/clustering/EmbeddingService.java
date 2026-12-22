@@ -23,8 +23,9 @@ public class EmbeddingService {
     }
 
     public void upsert(UUID workspaceId, UUID feedbackId, String text) {
-        float[] vector = analysis.embed(text);
-        String model = analysis.embeddingModel();
+        var embedding = analysis.embed(text);
+        float[] vector = embedding.vector();
+        String model = embedding.model();
         String literal = FeatureHasher.toLiteral(vector);
         String hash = sha256(text);
         Timestamp now = Timestamp.from(Instant.now());
@@ -43,7 +44,8 @@ public class EmbeddingService {
 
     public List<Neighbor> nearest(UUID workspaceId, UUID feedbackId, int limit) {
         String model = jdbc.query("SELECT model FROM feedback_embeddings WHERE feedback_id = ?",
-                (rs, row) -> rs.getString(1), feedbackId).stream().findFirst().orElse(analysis.embeddingModel());
+                (rs, row) -> rs.getString(1), feedbackId).stream().findFirst().orElse(null);
+        if (model == null) return List.of();
         float[] vector = loadVector(feedbackId);
         if (vector == null) {
             return List.of();

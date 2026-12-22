@@ -74,8 +74,8 @@ import { actionError, errorText, joined, label, lines, when } from '../core/form
           </article>
           <article class="card cluster">
             <h2>Engineering tickets</h2>
-            <p class="muted">Tickets are drafts until you approve a GitHub issue. Demo mode stores a simulated issue URL.</p>
-            <button class="btn" type="button" (click)="draftTickets()" [disabled]="busy">Draft tickets from this PRD</button>
+            <p class="muted">Saving an edit creates a new draft. Approve that version and draft new tickets before publishing.</p>
+            <button class="btn" type="button" (click)="draftTickets()" [disabled]="busy || prd.status !== 'APPROVED'">Draft tickets from this PRD</button>
             @for (ticket of tickets; track ticket.id) {
               <div class="ticket cluster">
                 <label class="field"><span>Title</span><input [(ngModel)]="ticket.title"></label>
@@ -88,13 +88,17 @@ import { actionError, errorText, joined, label, lines, when } from '../core/form
                     {{ ticket.issueTracker === 'JIRA' ? 'Jira' : 'GitHub' }} {{ ticket.externalIssueKey || ticket.githubIssueUrl }}
                   </a>
                 }
-                <div class="actions">
-                  <button class="btn" type="button" (click)="saveTicket(ticket)" [disabled]="busy">Save ticket</button>
-                  @if (ticket.status !== 'PUBLISHED') {
-                    <label><input type="checkbox" [(ngModel)]="approvals[ticket.id]"> I approve creating this issue</label>
-                    <button class="btn" type="button" [class.primary]="prd.status === 'APPROVED' && ticket.id === nextTicketId" (click)="publish(ticket)" [disabled]="busy || !approvals[ticket.id]">Create issue</button>
+                @if (ticket.status !== 'PUBLISHED') {
+                  @if (ticket.prdVersion !== prd.currentVersion || prd.status !== 'APPROVED') {
+                    <p class="muted">Outdated draft · Approve the latest PRD and draft a new ticket.</p>
+                  } @else {
+                    <div class="actions">
+                      <button class="btn" type="button" (click)="saveTicket(ticket)" [disabled]="busy">Save ticket</button>
+                      <label><input type="checkbox" [(ngModel)]="approvals[ticket.id]"> I approve creating this issue</label>
+                      <button class="btn" type="button" [class.primary]="ticket.id === nextTicketId" (click)="publish(ticket)" [disabled]="busy || !approvals[ticket.id]">Create issue</button>
+                    </div>
                   }
-                </div>
+                }
               </div>
             }
           </article>
@@ -123,7 +127,7 @@ export class PrdComponent implements OnInit {
   label = label;
 
   get nextTicketId(): string | null {
-    return this.tickets.find((ticket) => ticket.status !== 'PUBLISHED')?.id ?? null;
+    return this.tickets.find((ticket) => ticket.status !== 'PUBLISHED' && ticket.prdVersion === this.prd?.currentVersion)?.id ?? null;
   }
   summary = '';
   problem = '';
@@ -192,7 +196,7 @@ export class PrdComponent implements OnInit {
     if (!this.prd || this.busy) return;
     this.busy = true;
     this.api.generateTickets(this.prd.id).subscribe({
-      next: (tickets) => { this.tickets = tickets; this.busy = false; },
+      next: () => { this.loadTickets(); this.busy = false; },
       error: (err) => { this.error = errorText(err); this.busy = false; }
     });
   }
@@ -224,6 +228,7 @@ export class PrdComponent implements OnInit {
   }
 
   private bind(prd: Prd): void {
+    this.approvals = {};
     this.prd = prd;
     const content = prd.content || {};
     this.summary = content.executiveSummary || '';
@@ -243,7 +248,10 @@ export class PrdComponent implements OnInit {
     this.metrics = joined(content.successMetrics);
     this.evidence = content.evidence || [];
     this.missing = content.missingInformation || [];
-    this.origin = content.solutionOrigin === 'demo-suggestion' ? 'Solution text is a demo suggestion, not a customer quote.' : 'Solution text is a model suggestion. Quotes stay verified.';
+    const origins: Record<string, string> = {
+      template: 'Template suggestion', human: 'Edited by a person', assistant: 'Edited by an MCP assistant'
+    };
+    this.origin = origins[content.solutionOrigin || ''] || 'Earlier version · source unverified';
   }
 
   private replace(ticket: GeneratedTicket): void {

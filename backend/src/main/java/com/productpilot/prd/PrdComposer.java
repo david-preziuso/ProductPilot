@@ -13,7 +13,7 @@ public final class PrdComposer {
     public record Evidence(String feedbackId, String customerName, String quote) {}
 
     public static Map<String, Object> compose(String title, String problem, String description, List<Evidence> evidence,
-                                             Integer effort, Integer alignment, Integer impact, boolean demo) {
+                                             Integer effort, Integer alignment, Integer impact) {
         List<Map<String, Object>> quotes = new ArrayList<>();
         List<String> evidenceIds = new ArrayList<>();
         for (Evidence item : evidence) {
@@ -65,7 +65,7 @@ public final class PrdComposer {
         doc.put("targetUsers", evidence.isEmpty() ? "Not enough customer records to name a segment."
                 : "Customers who submitted the linked feedback. " + evidence.size() + " submission(s) are attached.");
         doc.put("proposedSolution", solution);
-        doc.put("solutionOrigin", demo ? "demo-suggestion" : "ai-suggestion");
+        doc.put("solutionOrigin", "template");
         doc.put("goals", List.of("Remove the customer problem stated above for the people who reported it."));
         doc.put("nonGoals", List.of("Do not expand into adjacent features that nobody in the evidence asked for.",
                 "Do not treat this suggestion as an approved commitment until a person approves the PRD."));
@@ -84,8 +84,8 @@ public final class PrdComposer {
     }
 
     private static String suggestion(String text) {
-        String lower = text.toLowerCase();
-        if (lower.contains("export") || lower.contains("download") || lower.contains("report")) {
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("export") || lower.contains("download")) {
             return "Suggestion, not a customer specification: let a person select more than one report and download them together. Confirm the file format with the customers who asked.";
         }
         if (lower.contains("dashboard") || lower.contains("slow") || lower.contains("performance")) {
